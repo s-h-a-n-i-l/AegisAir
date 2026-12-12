@@ -1,6 +1,6 @@
 import { ToolCallSchema, ToolResultSchema, type ToolCall, type ToolName, type ToolResult } from "../types/agent.js";
 import { ShellDenied, ShellTimeout } from "./errors.js";
-import { editFile, grepSearch, listFiles, readFileWindow } from "./fs.js";
+import { createFile, editFile, grepSearch, listFiles, readFileWindow } from "./fs.js";
 import { extractPdfText, readCsvSummary, readMarkdown } from "./docs.js";
 import { runAskFrontierOracle, type OracleToolDeps } from "./frontier_oracle.js";
 import { DeniedPathError, EditMismatchError, PathEscapeError, WorkspaceJail, openWorkspace } from "./jail.js";
@@ -13,6 +13,7 @@ export interface DispatchContext {
   available: ReadonlySet<string>;
   timeoutMs: number;
   signal: AbortSignal;
+  approveAction?: (call: ToolCall) => Promise<boolean>;
   confirmShell?: (command: string) => Promise<boolean>;
   shellRunner?: ShellRunner;
   isolationAvailable?: boolean;
@@ -33,7 +34,13 @@ export async function dispatchTool(call: ToolCall, ctx: DispatchContext): Promis
     return failure(parsed.data.id, "denied", "Tool is not available in this posture.");
   }
   try {
-    const value = await execute(parsed.data, ctx);
+    const action = parsed.data;
+    if (ctx.approveAction && ["edit_file", "create_file", "run_shell"].includes(action.name)
+        && !(await ctx.approveAction(action))) {
+      return failure(id, "denied", "Action declined. Do not retry it.");
+    }
+    ctx.signal.throwIfAborted();
+    const value = await execute(action, ctx);
     return ToolResultSchema.parse(value);
   } catch (error) {
     if (error instanceof PathEscapeError || error instanceof DeniedPathError) {
@@ -60,6 +67,11 @@ async function execute(call: ToolCall, ctx: DispatchContext): Promise<unknown> {
       return ok(call.id, call.name, await grepSearch(ctx.jail, call.input));
     case "read_file":
       return ok(call.id, call.name, await readFileWindow(ctx.jail, call.input));
+    case "create_file": {
+      const output = await createFile(ctx.jail, call.input);
+      ctx.onMutation?.();
+      return ok(call.id, call.name, output);
+    }
     case "edit_file": {
       const output = await editFile(ctx.jail, call.input);
       ctx.onMutation?.();

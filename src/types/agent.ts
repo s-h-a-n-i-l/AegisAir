@@ -26,6 +26,10 @@ export const ToolSchemas = {
     }),
   },
   read_file: { input: readRange, output: text },
+  create_file: {
+    input: z.strictObject({ path, content: z.string().max(128_000) }),
+    output: z.strictObject({ path }),
+  },
   edit_file: {
     input: z.strictObject({ path, oldText: z.string().min(1), newText: z.string() }),
     output: z.strictObject({ path, replacements: z.literal(1) }),
@@ -80,7 +84,7 @@ function success<N extends ToolName>(name: N) {
 }
 
 export const ToolCallSchema = z.discriminatedUnion("name", [
-  call("list_files"), call("grep_search"), call("read_file"), call("edit_file"),
+  call("list_files"), call("grep_search"), call("read_file"), call("edit_file"), call("create_file"),
   call("run_shell"), call("read_markdown"), call("read_csv_summary"),
   call("extract_pdf_text"), call("ask_frontier_oracle"),
 ]);
@@ -90,7 +94,7 @@ export const ToolResultSchema = z.discriminatedUnion("ok", [
   z.strictObject({
     ok: z.literal(true),
     result: z.discriminatedUnion("name", [
-      success("list_files"), success("grep_search"), success("read_file"), success("edit_file"),
+      success("list_files"), success("grep_search"), success("read_file"), success("edit_file"), success("create_file"),
       success("run_shell"), success("read_markdown"), success("read_csv_summary"),
       success("extract_pdf_text"), success("ask_frontier_oracle"),
     ]),

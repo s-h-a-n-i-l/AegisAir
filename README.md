@@ -4,7 +4,7 @@ AegisAir keeps the coding agent, workspace tools and conversation on your laptop
 
 ## Laptop quickstart
 
-Use Node.js 20+, pnpm 10 and a running Ollama installation. From the project root:
+Use Node.js 24+ (run `nvm use` if available), pnpm 10 and a running Ollama installation. From the project root:
 
 ```sh
 pnpm install
@@ -12,7 +12,13 @@ pnpm setup:local
 pnpm dev --workspace ./evals/fixtures/proprietary_quant_repo --ui
 ```
 
-Setup downloads the selected model if missing, then checks local chat and tool calling. Without online settings the CLI starts in **strict-airgap**. Open [the inspector](http://127.0.0.1:4310) and ask `List the files and explain what the covariance test checks. Do not edit files.` Use `/exit` to quit. The CLI edits the selected directory in place; the eval runner uses temporary copies.
+Setup downloads the selected model if missing, then checks local chat and tool calling. Without online settings the CLI starts in **strict-airgap**. Open [the inspector](http://127.0.0.1:4310) and ask `List the files and explain what the covariance test checks. Do not edit files.` Use `/exit` to quit. Use `--read-only` for inspection. Otherwise the terminal asks before every file creation, exact replacement and shell command. Only `y` approves. Piped input cannot approve changes. Review commands carefully, especially on macOS where the shell sandbox permits broad file reads. The evaluation runner uses temporary copies.
+
+## Coding with DeepSeek Harness
+
+The [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness) agent loop and native tool registry run each turn in memory. Ollama supplies the model. No DeepSeek key, hosted adapter, default shell plugin or plugin discovery is involved. The CLI keeps the conversation across turns. Use `/status` for totals, `/clear` to forget conversation history and `/help` for commands. The audit ledger stays on disk. Successful recognized test commands and `/verify` can save the full local transcript in `.airgap/training-traces.jsonl`.
+
+For a compiled CLI run `pnpm build` then `pnpm start --offline --read-only --workspace . --ui`. To exercise the entire loop with scripted models and no downloads after installation, run `pnpm eval -- --mock`.
 
 **No model needed for replay:** open `src/dashboard/public/index.html` directly in a browser and select **Simulate Demo Event Stream**. `DEMO REPLAY` uses synthetic events and chain links. Exit replay to return to live data.
 
@@ -21,7 +27,7 @@ Setup downloads the selected model if missing, then checks local chat and tool c
 ```mermaid
 flowchart LR
   subgraph Local["On device"]
-    Agent["Ollama agent"] <--> Tools["Workspace tools"]
+    Agent["DeepSeek Harness + Ollama"] <--> Tools["Workspace tools"]
     Agent -->|"Online modes only"| S1["1 · Rules + source index"]
     S1 -->|Pass| S2["2 · Local risk + need scores"]
     S2 -->|Eligible| Review["Human review or hybrid auto"]

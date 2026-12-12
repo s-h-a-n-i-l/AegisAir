@@ -1,4 +1,4 @@
-import { mkdir, readFile, rmdir, symlink, writeFile } from "node:fs/promises";
+import { mkdir, readFile, unlink, symlink, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
 import { dispatchTool, openWorkspace } from "../src/tools/registry.js";
@@ -49,7 +49,7 @@ describe("workspace jail", () => {
       expect(listed.result.output.paths).toContain("inside.txt");
       expect(listed.result.output.paths.join("\n")).not.toContain("secret.txt");
     }
-    await rmdir(link);
+    await unlink(link);
   });
 
   it("leaves a file unchanged unless the old text matches once", async () => {
@@ -171,5 +171,22 @@ describe("workspace jail", () => {
     expect(secret.ok).toBe(false);
     if (!secret.ok) expect(secret.code).toBe("denied");
     expect(calls).toBe(0);
+  });
+});
+
+describe("reviewed file creation", () => {
+  it("requires approval when configured, preserves existing files and protects private paths", async () => {
+    const { root, ctx } = await workspace();
+    ctx.available.add("create_file");
+    const create = (path: string, content: string, approve = true) => dispatchTool({
+      id: "create", name: "create_file", input: { path, content },
+    }, { ...ctx, approveAction: async () => approve });
+    expect(await create("hello.ts", "declined", false)).toMatchObject({ ok: false, code: "denied" });
+    expect(await create("hello.ts", "approved")).toMatchObject({ ok: true });
+    expect(await create("hello.ts", "overwrite")).toMatchObject({ ok: false });
+    expect(await readFile(path.join(root, "hello.ts"), "utf8")).toBe("approved");
+    for (const file of [".env", ".airgap-deny", "../outside.ts", ".git/config"]) {
+      expect((await create(file, "private")).ok).toBe(false);
+    }
   });
 });

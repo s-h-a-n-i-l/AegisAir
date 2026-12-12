@@ -67,3 +67,24 @@ describe("small local models", () => {
     expect(requests).toHaveLength(3);
   });
 });
+
+it("withholds mutating tools in read-only mode and rejects forged calls before dispatch", async () => {
+  const root = await tempDir("readonly-");
+  const { local, requests } = scripted(
+    { tool_calls: [{ function: { name: "create_file", arguments: { path: "new.ts", content: "x" } } }] },
+    { content: "No changes." },
+  );
+  const stats = emptyStats();
+  const result = await runUserTurn({
+    mode: "strict-airgap", profile: "laptop-lite", workspaceRoot: root, jail: await openWorkspace(root),
+    local, timeoutMs: 1000, indexer: new WorkspaceIndexer(root), ledger: await openLedger(auditLogPath(root)),
+    approvals: new ApprovalStore(), oracle: null, gate: null, human: rejectingHumanGate(),
+    providerId: "ollama-prob-gate", stats, readOnly: true,
+  }, [], "Inspect this project", () => {}, signal);
+  expect(result.text).toBe("No changes.");
+  expect(stats.toolCalls).toBe(0);
+  expect(requests).toHaveLength(2);
+  for (const body of requests) {
+    expect(JSON.stringify(JSON.parse(body).tools)).not.toMatch(/run_shell|create_file|edit_file|ask_frontier_oracle/);
+  }
+});
