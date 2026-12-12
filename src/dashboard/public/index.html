@@ -5,297 +5,1749 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>AegisAir / Egress inspector</title>
 <style>
-  :root { --ink:#171815; --paper:#f1f1e9; --acid:#cbff46; --blue:#2344e7; --red:#d82026;
-    --gray:#585c55; --line:#cbcfc5; --mono:"Cascadia Mono","SFMono-Regular",Consolas,"Liberation Mono",monospace }
-  * { box-sizing:border-box }
-  body { margin:0; background:var(--paper); color:var(--ink); font:14px/1.45 var(--mono); font-variant-numeric:tabular-nums }
-  header { background:var(--ink); color:white }
-  main,.mast { width:min(1500px,95%); margin:auto }
-  .mast,.group,.between,.system,.bar,.row,footer { display:flex; align-items:center; gap:12px }
-  .mast,.between,footer { justify-content:space-between }
-  .mast { min-height:64px; padding:10px 0 }
-  .logo { font:900 26px/1 Arial,sans-serif; letter-spacing:-1.3px }
-  svg { display:block; flex:none }
-  .caption,.label,h2,.badge,button,.tag { text-transform:uppercase; font-weight:700; font-size:12px; letter-spacing:.055em }
-  .caption { color:#c7cabf; border-left:1px solid #60625e; padding-left:18px; margin-left:6px }
-  button { cursor:pointer; background:transparent; color:white; font-family:inherit; padding:9px 12px; border:1px solid #8c9087 }
-  button:hover,button:focus-visible { color:var(--ink); background:var(--acid); border-color:var(--acid) }
-  :focus-visible { outline:3px solid var(--blue); outline-offset:3px }
-  .badge { display:inline-flex; align-items:center; gap:7px; padding:5px 9px; border:1.5px solid var(--ink); white-space:nowrap; background:white; color:var(--ink) }
-  .ok { background:var(--acid); color:var(--ink) }
-  .bad { background:var(--red); color:white }
-  .demo { background:#ffd148; color:var(--ink) }
-  [hidden] { display:none!important }
-  #conn { background:none; color:white; border:0; padding-inline:0 }
-  #conn::before { content:""; width:8px; height:8px; border-radius:50%; background:currentColor }
-  #conn.ok { color:var(--acid) }
-  #conn.bad { color:#ff797b }
-  #conn.demo { color:#ffd148 }
-  .system { flex-wrap:wrap; gap:12px 2vw; padding:18px 0 }
-  .system .group { gap:8px; flex-wrap:wrap }
-  .label,.muted,.tag { color:var(--gray) }
-  .system b { overflow-wrap:anywhere }
-  #posture { background:var(--ink); color:white; border-radius:20px; padding-inline:14px }
-  .system .integrity { margin-left:auto }
-  .metrics,.panel { background:white; border:2px solid var(--ink); box-shadow:3px 3px 0 var(--ink); min-width:0 }
-  .metrics { display:grid; grid-template-columns:repeat(4,1fr) }
-  .metric { padding:16px 20px; min-width:0; display:flex; flex-direction:column; justify-content:space-between }
-  .metric + .metric { border-left:2px solid var(--ink) }
-  .metric:first-child { background:var(--acid) }
-  .metric .label { color:var(--ink) }
-  .metric strong { display:block; margin:8px 0; font-size:clamp(26px,3.2vw,49px); line-height:1; letter-spacing:-.065em; overflow-wrap:anywhere }
-  .metric small { color:#444840; font-size:12px }
-  #blocks:not(.zero) { color:var(--red) }
-  .panes { display:grid; grid-template-columns:1fr 1fr; gap:18px; margin-top:20px }
-  .panel { display:flex; flex-direction:column; height:clamp(277px,calc((100svh - 335px)/2),470px) }
-  .bar { height:44px; flex:none; padding-right:14px; border-bottom:2px solid; gap:12px }
-  .number { display:grid; place-items:center; height:100%; width:45px; background:var(--ink); color:var(--acid); font-weight:700; flex:none }
-  h2 { font-size:14px; margin:0; letter-spacing:.01em; line-height:1.2 }
-  .tag { margin-left:auto; font-size:11px; white-space:nowrap }
-  .scroll { overflow:auto; flex:1; scrollbar-width:thin; min-height:0 }
-  .terminal { background:var(--ink); color:#f3f4ee; padding:12px 18px }
-  .terminal .row { border-bottom:1px solid #363932; padding:8px 0; overflow-wrap:anywhere }
-  time { font-size:12px; color:#abb0a5; flex:none }
-  .terminal b { color:var(--acid); min-width:60px; font-size:12px }
-  .terminal b.warn { color:#ffce5b }
-  .empty { display:grid; place-content:center; text-align:center; color:var(--gray); height:100%; padding:20px; font-size:13px }
-  .terminal .empty { color:#c5c9be; text-align:left; display:block; padding:12px 0 }
-  .terminal .empty::before { content:"> "; font-weight:bold; color:var(--acid) }
-  .terminal .empty::after { content:""; display:inline-block; background:var(--acid); width:8px; height:14px; vertical-align:middle; margin-left:8px; animation:blink 1.3s steps(2) infinite }
-  @keyframes blink { 50% { opacity:0 } }
-  .screen { display:flex; flex-direction:column; justify-content:center; gap:11px; padding:14px 18px; flex:1 }
-  .verdict { font-weight:bold; padding:7px 10px; border:1px solid; font-size:13px; overflow-wrap:anywhere }
-  .verdict.bad { border-color:var(--ink) }
-  .flash { animation:alarm .7s ease-out 1 }
-  @keyframes alarm { 0%,55% { background:#ff2025; box-shadow:0 0 0 4px #ff202550 } 30%,100% { background:#bb121b; box-shadow:none } }
-  .meter { display:grid; grid-template-columns:112px 1fr 60px; align-items:center; gap:10px; font-weight:bold; font-size:13px }
-  .meter output { text-align:right }
-  .track { height:14px; border:1px solid; background:#e7e9e1; position:relative }
-  .track::after { content:""; position:absolute; top:-3px; bottom:-3px; left:var(--limit,5%); border-left:2px solid var(--ink) }
-  .track i { display:block; height:100%; background:var(--blue); width:0; transition:width .6s ease }
-  .track i.risk { background:var(--red) }
-  .last { font-size:12px; font-weight:bold; color:#b10e1b }
-  .outbox { padding:15px 18px; background:#f5f7ff }
-  .receipt { margin-bottom:14px; padding:12px; border:1px solid var(--blue); background:white }
-  .receipt .label { color:var(--blue) }
-  pre { white-space:pre-wrap; overflow-wrap:anywhere; font:14px/1.5 var(--mono); margin:10px 0 0; tab-size:2 }
-  details { border-bottom:1px solid var(--line) }
-  summary { cursor:pointer; padding:11px 15px; display:flex; gap:10px; align-items:center; font-size:13px }
-  summary:hover,details[open] summary { background:#efffd0 }
-  summary::before { content:"+"; font-weight:bold; font-size:15px }
-  details[open] summary::before { content:"−" }
-  summary b { overflow-wrap:anywhere }
-  summary code { margin-left:auto; font:12px var(--mono); color:var(--blue); white-space:nowrap }
-  details pre { padding:12px 18px; font-size:12px; margin:0 }
-  footer { margin:18px 0; font-size:12px; color:var(--gray); flex-wrap:wrap }
-  a { color:inherit; text-underline-offset:3px }
-  @media(max-width:1050px) {
-    .system { gap:10px 18px } .system .integrity { margin-left:0 }
-    .metric { padding:14px } .caption { display:none } summary { flex-wrap:wrap; gap:6px }
-    .bar { gap:9px; padding-right:9px } h2 { font-size:13px }
+  :root {
+    --ink: #171815;
+    --ink-soft: #232520;
+    --ink-line: #393c35;
+    --paper: #f1f1e9;
+    --surface: #ffffff;
+    --surface-alt: #f7f8f3;
+    --acid: #cbff46;
+    --acid-soft: #eeffc4;
+    --blue: #2344e7;
+    --blue-soft: #eef2ff;
+    --red: #c91d23;
+    --red-soft: #fff0f0;
+    --amber: #ffd148;
+    --amber-soft: #fff8de;
+    --gray: #52564f;
+    --line: #cfd3c9;
+    --mono: "Cascadia Mono", "SFMono-Regular", ui-monospace, Consolas, "Liberation Mono", monospace;
+    --sans: system-ui, -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
   }
-  @media(max-width:800px) {
-    main,.mast { width:93% } .panes { grid-template-columns:1fr } .panel { height:293px }
-    .metrics { grid-template-columns:1fr 1fr } .metric:nth-child(3) { border-left:0 }
-    .metric:nth-child(n+3) { border-top:2px solid } .mast,.mast .group { flex-wrap:wrap }
-    .system { display:grid; grid-template-columns:1fr 1fr } .system .group { gap:4px }
-    .system .integrity { grid-row:1; grid-column:2 } .system .label { font-size:10px }
-    .system .group { flex-direction:column; align-items:flex-start; min-width:0 }
-    #posture,.badge,button { font-size:11px } .metric .label { font-size:11px } .metric small { font-size:11px }
-    .tag { font-size:10px } .meter { grid-template-columns:98px 1fr 50px; gap:7px; font-size:12px }
-    .screen { padding:12px } .terminal { font-size:12px } .row { gap:8px } .bar { height:49px }
+
+  * { box-sizing: border-box; }
+
+  html { overflow-x: clip; }
+
+  body {
+    margin: 0;
+    background: var(--paper);
+    color: var(--ink);
+    font: 14px/1.45 var(--mono);
+    font-variant-numeric: tabular-nums;
+    min-height: 100svh;
+    display: flex;
+    flex-direction: column;
   }
-  @media(max-width:520px) {
-    .mast { gap:4px } .mast .group:last-child { width:100%; justify-content:space-between }
-    .logo { font-size:22px } .bar .tag { display:none } .terminal { padding:10px } .metric { padding:11px }
-    .system { font-size:12px } .system .badge { padding:5px 7px!important } summary code { width:100%; margin-left:18px }
+
+  .sr-only {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    padding: 0;
+    margin: -1px;
+    overflow: hidden;
+    clip: rect(0, 0, 0, 0);
+    white-space: nowrap;
+    border: 0;
   }
-  @media(prefers-reduced-motion:reduce) { *,*::after { animation:none!important; transition:none!important } }
+
+  .skip-link {
+    position: absolute;
+    left: 12px;
+    top: -60px;
+    z-index: 100;
+    background: var(--acid);
+    color: var(--ink);
+    border: 2px solid var(--ink);
+    padding: 8px 14px;
+    font-weight: 700;
+    text-decoration: none;
+    text-transform: uppercase;
+    font-size: 12px;
+    letter-spacing: .05em;
+  }
+  .skip-link:focus { top: 12px; }
+
+  header {
+    background: var(--ink);
+    color: #ffffff;
+    border-bottom: 2px solid var(--ink);
+  }
+
+  main, .mast {
+    width: min(1520px, 95%);
+    margin: 0 auto;
+  }
+
+  main { flex: 1; outline: none; }
+
+  .mast, .group, .between, .system, .bar, .row, footer {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+  }
+
+  .mast, .between, footer { justify-content: space-between; }
+
+  .mast {
+    min-height: 64px;
+    padding: 10px 0;
+    flex-wrap: wrap;
+  }
+
+  .brand { display: flex; align-items: center; gap: 12px; min-width: 0; }
+
+  h1.logo {
+    margin: 0;
+    font: 900 25px/1 var(--sans);
+    letter-spacing: -0.04em;
+    color: #ffffff;
+  }
+
+  svg { display: block; flex: none; }
+
+  .caption, .label, h2, .badge, button, .tag, .pill, .meta-grid dt {
+    text-transform: uppercase;
+    font-weight: 700;
+    font-size: 11px;
+    letter-spacing: .055em;
+  }
+
+  .caption {
+    color: #c8ccc1;
+    border-left: 1px solid #595d55;
+    padding-left: 16px;
+    margin-left: 4px;
+  }
+
+  button {
+    cursor: pointer;
+    font-family: inherit;
+    border-radius: 0;
+    transition: background-color .14s ease, color .14s ease, border-color .14s ease;
+  }
+
+  .hdr-btn {
+    background: transparent;
+    color: #ffffff;
+    padding: 9px 13px;
+    border: 1.5px solid #8e9389;
+    min-height: 36px;
+  }
+  .hdr-btn:hover, .hdr-btn:focus-visible {
+    color: var(--ink);
+    background: var(--acid);
+    border-color: var(--acid);
+  }
+  .hdr-btn.subtle {
+    border-color: #62665e;
+    color: #e4e7de;
+  }
+
+  :focus-visible {
+    outline: 3px solid var(--blue);
+    outline-offset: 2px;
+  }
+  header :focus-visible, .toolbar.dark :focus-visible, .terminal :focus-visible {
+    outline-color: var(--acid);
+  }
+
+  .badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    padding: 5px 9px;
+    border: 1.5px solid var(--ink);
+    white-space: nowrap;
+    background: var(--surface);
+    color: var(--ink);
+    line-height: 1.1;
+  }
+  .ok { background: var(--acid); color: var(--ink); border-color: var(--ink); }
+  .bad { background: var(--red); color: #ffffff; border-color: var(--ink); }
+  .demo { background: var(--amber); color: var(--ink); border-color: var(--ink); }
+  .info { background: var(--blue-soft); color: var(--blue); border-color: var(--blue); }
+  .neutral { background: var(--surface-alt); color: var(--ink); border-color: var(--ink); }
+
+  [hidden] { display: none !important; }
+
+  #conn {
+    background: none;
+    color: #ffffff;
+    border: 0;
+    padding-inline: 0;
+  }
+  #conn::before {
+    content: "";
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: currentColor;
+    flex: none;
+  }
+  #conn.ok { color: var(--acid); }
+  #conn.bad { color: #ff8588; }
+  #conn.demo { color: var(--amber); }
+
+  .demo-banner {
+    margin-top: 14px;
+    padding: 10px 14px;
+    background: var(--amber-soft);
+    border: 2px solid var(--ink);
+    box-shadow: 3px 3px 0 var(--ink);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    flex-wrap: wrap;
+    font-size: 12px;
+  }
+  .demo-banner strong { text-transform: uppercase; letter-spacing: .04em; }
+
+  .system {
+    flex-wrap: wrap;
+    gap: 12px 24px;
+    padding: 16px 0;
+  }
+  .system .group {
+    gap: 8px;
+    flex-wrap: wrap;
+    min-width: 0;
+  }
+  .label, .muted, .tag { color: var(--gray); }
+  .system b { overflow-wrap: anywhere; font-size: 13px; }
+
+  #posture {
+    background: var(--ink);
+    color: #ffffff;
+    border-radius: 20px;
+    padding-inline: 13px;
+  }
+  #posture.posture-strict { background: var(--ink); color: var(--acid); }
+  #posture.posture-virtual { background: var(--blue); color: #ffffff; border-color: var(--ink); }
+  #posture.posture-hybrid { background: var(--amber); color: var(--ink); }
+
+  .system .integrity { margin-left: auto; }
+  .head-hash {
+    font-size: 11px;
+    color: var(--gray);
+    background: var(--surface);
+    border: 1px solid var(--line);
+    padding: 3px 6px;
+  }
+
+  .metrics, .panel {
+    background: var(--surface);
+    border: 2px solid var(--ink);
+    box-shadow: 3px 3px 0 var(--ink);
+    min-width: 0;
+  }
+
+  .metrics {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+  .metric {
+    padding: 16px 18px;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+  }
+  .metric + .metric { border-left: 2px solid var(--ink); }
+  .metric:first-child { background: var(--acid); }
+  .metric .label { color: var(--ink); }
+  .metric strong {
+    display: block;
+    margin: 8px 0 6px;
+    font-size: clamp(24px, 3vw, 46px);
+    line-height: 1;
+    letter-spacing: -.055em;
+    overflow-wrap: anywhere;
+  }
+  .metric small { color: #3d413a; font-size: 12px; }
+  #blocks:not(.zero) { color: var(--red); }
+
+  .panes {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 18px;
+    margin-top: 18px;
+  }
+
+  .panel {
+    display: flex;
+    flex-direction: column;
+    height: clamp(330px, calc((100svh - 310px) / 2), 540px);
+  }
+
+  .bar {
+    min-height: 44px;
+    flex: none;
+    padding-right: 12px;
+    border-bottom: 2px solid var(--ink);
+    gap: 10px;
+    background: var(--surface);
+  }
+  .number {
+    display: grid;
+    place-items: center;
+    align-self: stretch;
+    width: 44px;
+    background: var(--ink);
+    color: var(--acid);
+    font-weight: 700;
+    flex: none;
+    font-size: 13px;
+  }
+  h2 {
+    font-size: 13px;
+    margin: 0;
+    letter-spacing: .02em;
+    line-height: 1.2;
+    color: var(--ink);
+  }
+  .tag {
+    margin-left: auto;
+    font-size: 11px;
+    white-space: nowrap;
+  }
+
+  /* Filter & inspection toolbars */
+  .toolbar {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
+    padding: 8px 12px;
+    background: var(--surface-alt);
+    border-bottom: 1.5px solid var(--line);
+    flex: none;
+  }
+  .toolbar.dark {
+    background: var(--ink-soft);
+    border-bottom: 1px solid var(--ink-line);
+    color: #e4e7de;
+  }
+  .filter-pills {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    flex-wrap: wrap;
+  }
+  .pill {
+    padding: 4px 8px;
+    font-size: 10.5px;
+    background: var(--surface);
+    color: var(--ink);
+    border: 1px solid var(--line);
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    min-height: 28px;
+  }
+  .pill:hover { border-color: var(--ink); background: var(--acid-soft); }
+  .pill[aria-pressed="true"] {
+    background: var(--ink);
+    color: var(--acid);
+    border-color: var(--ink);
+  }
+  .pill .cnt {
+    opacity: .85;
+    font-size: 10px;
+  }
+
+  .toolbar.dark .pill {
+    background: var(--ink);
+    color: #d6dad0;
+    border-color: #4c5047;
+  }
+  .toolbar.dark .pill:hover {
+    border-color: var(--acid);
+    color: #ffffff;
+  }
+  .toolbar.dark .pill[aria-pressed="true"] {
+    background: var(--acid);
+    color: var(--ink);
+    border-color: var(--acid);
+  }
+
+  .search-wrap {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    margin-left: auto;
+    flex: 1 1 150px;
+    min-width: 120px;
+    max-width: 260px;
+  }
+  .search-input {
+    width: 100%;
+    min-height: 28px;
+    padding: 4px 8px;
+    font: 12px var(--mono);
+    background: var(--surface);
+    color: var(--ink);
+    border: 1px solid var(--ink);
+    border-radius: 0;
+  }
+  .search-input::placeholder { color: var(--gray); }
+  .toolbar.dark .search-input {
+    background: var(--ink);
+    color: #f3f4ee;
+    border-color: #62665e;
+  }
+  .toolbar.dark .search-input::placeholder { color: #aeb3a8; }
+
+  .mini-btn {
+    padding: 4px 8px;
+    min-height: 28px;
+    font-size: 10.5px;
+    background: var(--surface);
+    color: var(--ink);
+    border: 1px solid var(--ink);
+    white-space: nowrap;
+  }
+  .mini-btn:hover, .mini-btn:focus-visible {
+    background: var(--acid);
+    color: var(--ink);
+  }
+  .mini-btn.active {
+    background: var(--blue);
+    color: #ffffff;
+    border-color: var(--blue);
+  }
+  .toolbar.dark .mini-btn {
+    background: transparent;
+    color: #e4e7de;
+    border-color: #62665e;
+  }
+  .toolbar.dark .mini-btn:hover, .toolbar.dark .mini-btn:focus-visible {
+    background: var(--acid);
+    color: var(--ink);
+    border-color: var(--acid);
+  }
+
+  .meta-count {
+    font-size: 11px;
+    color: var(--gray);
+    white-space: nowrap;
+  }
+  .toolbar.dark .meta-count { color: #c4c8bd; }
+
+  .scroll {
+    overflow: auto;
+    flex: 1;
+    scrollbar-width: thin;
+    min-height: 0;
+  }
+
+  /* Pane 01: Terminal actions */
+  .terminal {
+    background: var(--ink);
+    color: #f3f4ee;
+    padding: 8px 16px 14px;
+  }
+  .terminal .row {
+    border-bottom: 1px solid #30332c;
+    padding: 8px 0;
+    align-items: baseline;
+    gap: 10px;
+    overflow-wrap: anywhere;
+  }
+  .terminal time { font-size: 12px; color: #c2c6bc; flex: none; }
+  .kind-tag {
+    display: inline-block;
+    min-width: 58px;
+    text-align: center;
+    padding: 2px 5px;
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: .04em;
+    border: 1px solid currentColor;
+    flex: none;
+  }
+  .kind-call { color: var(--acid); }
+  .kind-done { color: #9cf2a5; }
+  .kind-block { color: #ff8588; background: rgba(201, 29, 35, .18); }
+  .kind-pass { color: var(--acid); background: rgba(203, 255, 70, .14); }
+  .kind-retry { color: var(--amber); }
+  .kind-send { color: #9cb3ff; }
+
+  .empty {
+    display: grid;
+    place-content: center;
+    justify-items: center;
+    gap: 10px;
+    text-align: center;
+    color: var(--gray);
+    min-height: 100%;
+    padding: 20px;
+    font-size: 13px;
+  }
+  .terminal .empty {
+    color: #cfd3c9;
+    text-align: left;
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    justify-content: flex-start;
+    padding: 12px 0;
+  }
+  .terminal .empty-waiting::before { content: "> "; font-weight: bold; color: var(--acid); }
+  .terminal .empty-waiting::after {
+    content: "";
+    display: inline-block;
+    background: var(--acid);
+    width: 8px;
+    height: 14px;
+    vertical-align: middle;
+    margin-left: 8px;
+    animation: blink 1.3s steps(2) infinite;
+  }
+  @keyframes blink { 50% { opacity: 0; } }
+
+  /* Pane 02: 2-stage firewall gate */
+  .inspect-banner {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    padding: 7px 14px;
+    background: var(--blue-soft);
+    border-bottom: 1.5px solid var(--blue);
+    color: var(--ink);
+    font-size: 12px;
+    flex: none;
+  }
+  .inspect-banner strong { color: var(--blue); }
+
+  .screen {
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    gap: 11px;
+    padding: 14px 18px;
+    flex: 1;
+    overflow: auto;
+  }
+  .verdict {
+    font-weight: 700;
+    padding: 8px 11px;
+    border: 1.5px solid var(--ink);
+    font-size: 13px;
+    overflow-wrap: anywhere;
+    background: var(--surface-alt);
+  }
+  .verdict.ok { background: var(--acid); color: var(--ink); }
+  .verdict.bad { background: var(--red); color: #ffffff; }
+  .verdict.demo { background: var(--amber); color: var(--ink); }
+
+  .chips {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    margin-top: -4px;
+  }
+  .chip {
+    display: inline-flex;
+    align-items: center;
+    padding: 2px 7px;
+    font-size: 11px;
+    font-weight: 700;
+    background: var(--red-soft);
+    color: #9e1118;
+    border: 1px solid #d55a60;
+  }
+
+  .flash { animation: alarm .7s ease-out 1; }
+  @keyframes alarm {
+    0%, 55% { background: #ff2025; box-shadow: 0 0 0 4px rgba(255, 32, 37, .3); }
+    30%, 100% { background: #b11219; box-shadow: none; }
+  }
+
+  .stage2-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    flex-wrap: wrap;
+  }
+  .provider-tag {
+    font-size: 11px;
+    font-weight: 400;
+    text-transform: none;
+    color: var(--gray);
+    margin-left: 4px;
+  }
+  .stage2-status {
+    font-size: 11px;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: .05em;
+  }
+
+  .meter {
+    display: grid;
+    grid-template-columns: 128px 1fr 62px;
+    align-items: center;
+    gap: 10px;
+    font-weight: 700;
+    font-size: 12.5px;
+  }
+  .meter-label { display: flex; flex-direction: column; line-height: 1.2; }
+  .meter-limit {
+    font-size: 10px;
+    font-weight: 400;
+    color: var(--gray);
+  }
+  .meter output { text-align: right; font-size: 13px; }
+  .track {
+    height: 15px;
+    border: 1.5px solid var(--ink);
+    background: #e7e9e1;
+    position: relative;
+  }
+  .track::after {
+    content: "";
+    position: absolute;
+    top: -4px;
+    bottom: -4px;
+    left: var(--limit, 5%);
+    border-left: 2px solid var(--ink);
+  }
+  .track i {
+    display: block;
+    height: 100%;
+    background: var(--blue);
+    width: 0;
+    transition: width .45s ease;
+  }
+  .track i.risk { background: var(--red); }
+  .track i.need-ok { background: #1c7c32; }
+
+  .last-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    min-height: 22px;
+    padding-top: 4px;
+    border-top: 1px dashed var(--line);
+  }
+  .last {
+    font-size: 12px;
+    font-weight: 700;
+    color: #a60f19;
+    overflow-wrap: anywhere;
+  }
+  .link-btn {
+    background: none;
+    border: 0;
+    padding: 2px 4px;
+    color: var(--blue);
+    text-decoration: underline;
+    text-underline-offset: 3px;
+    font-size: 11px;
+    white-space: nowrap;
+  }
+  .link-btn:hover { background: var(--acid); color: var(--ink); text-decoration: none; }
+
+  /* Pane 03: Outbox */
+  .outbox {
+    padding: 12px 16px;
+    background: var(--blue-soft);
+  }
+  .receipt {
+    margin-bottom: 12px;
+    padding: 12px 14px;
+    border: 1.5px solid var(--blue);
+    background: var(--surface);
+  }
+  .receipt:last-child { margin-bottom: 0; }
+  .receipt-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    flex-wrap: wrap;
+    padding-bottom: 8px;
+    border-bottom: 1px solid #d9e1ff;
+  }
+  .receipt-meta {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
+    font-size: 11px;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: .04em;
+    color: var(--blue);
+  }
+  pre {
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+    font: 13px/1.5 var(--mono);
+    margin: 10px 0 0;
+    tab-size: 2;
+  }
+
+  /* Pane 04: Audit ledger */
+  .tamper-alert {
+    margin: 14px;
+    padding: 14px 16px;
+    background: var(--red-soft);
+    border: 2px solid var(--red);
+    color: #8f0c14;
+    font-size: 13px;
+  }
+  .tamper-alert strong { display: block; margin-bottom: 4px; text-transform: uppercase; }
+
+  details.ledger-entry {
+    border-bottom: 1px solid var(--line);
+  }
+  details.ledger-entry.inspected > summary {
+    background: var(--blue-soft);
+    border-left: 4px solid var(--blue);
+  }
+  summary {
+    cursor: pointer;
+    padding: 10px 14px;
+    display: flex;
+    gap: 8px;
+    align-items: center;
+    font-size: 12.5px;
+    list-style: none;
+  }
+  summary::-webkit-details-marker { display: none; }
+  summary:hover, details[open] > summary { background: var(--acid-soft); }
+  summary::before {
+    content: "+";
+    font-weight: 700;
+    font-size: 15px;
+    width: 14px;
+    text-align: center;
+    flex: none;
+  }
+  details[open] > summary::before { content: "−"; }
+
+  .seq-num { color: var(--gray); font-weight: 700; flex: none; }
+  .outcome-pill {
+    padding: 2px 6px;
+    font-size: 10.5px;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: .04em;
+    border: 1px solid var(--ink);
+    flex: none;
+  }
+  .summary-cue {
+    color: var(--gray);
+    font-size: 11.5px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    min-width: 0;
+    flex: 1;
+  }
+  summary code {
+    margin-left: auto;
+    font: 11.5px var(--mono);
+    color: var(--blue);
+    white-space: nowrap;
+    flex: none;
+  }
+
+  .entry-body {
+    padding: 12px 16px 14px;
+    background: var(--surface-alt);
+    border-top: 1px solid var(--line);
+  }
+  .entry-actions {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
+    margin-bottom: 10px;
+  }
+  .meta-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+    gap: 8px 14px;
+    margin: 0 0 10px;
+    padding: 10px 12px;
+    background: var(--surface);
+    border: 1px solid var(--line);
+  }
+  .meta-grid div { min-width: 0; }
+  .meta-grid dt {
+    color: var(--gray);
+    font-size: 10px;
+    margin-bottom: 2px;
+  }
+  .meta-grid dd {
+    margin: 0;
+    font-size: 12px;
+    overflow-wrap: anywhere;
+  }
+  .entry-body pre {
+    padding: 10px 12px;
+    font-size: 11.5px;
+    margin: 0;
+    background: var(--surface);
+    border: 1px solid var(--line);
+    max-height: 240px;
+    overflow: auto;
+  }
+
+  footer {
+    margin: 16px 0 20px;
+    font-size: 12px;
+    color: var(--gray);
+    flex-wrap: wrap;
+  }
+  a { color: inherit; text-underline-offset: 3px; }
+  a:hover { color: var(--ink); }
+
+  @media (max-width: 1120px) {
+    .system { gap: 10px 18px; }
+    .system .integrity { margin-left: 0; }
+    .caption { display: none; }
+    .metric { padding: 14px; }
+    .summary-cue { display: none; }
+  }
+
+  @media (max-width: 920px) {
+    .panes { grid-template-columns: minmax(0, 1fr); }
+    .panel { height: 360px; }
+    .panel.gate-panel { height: auto; min-height: 290px; }
+    .metrics { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .metric:nth-child(3) { border-left: 0; }
+    .metric:nth-child(n+3) { border-top: 2px solid var(--ink); }
+    .summary-cue { display: inline; }
+  }
+
+  @media (max-width: 640px) {
+    main, .mast { width: 93%; }
+    .mast { gap: 8px; }
+    .mast > .group:last-child { width: 100%; justify-content: space-between; flex-wrap: wrap; }
+    .system {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 10px 12px;
+    }
+    .system .group {
+      flex-direction: column;
+      align-items: flex-start;
+      gap: 4px;
+    }
+    .system .label { font-size: 10px; }
+    .hdr-btn, .badge { font-size: 11px; }
+    .meter { grid-template-columns: 108px 1fr 54px; gap: 7px; font-size: 12px; }
+    .screen { padding: 12px; }
+    .terminal { padding: 8px 12px; font-size: 12.5px; }
+    .search-wrap { max-width: none; flex-basis: 100%; margin-left: 0; }
+    summary { flex-wrap: wrap; gap: 6px; padding: 10px 12px; }
+    summary code { width: 100%; margin-left: 22px; }
+    .summary-cue { display: none; }
+  }
+
+  @media (max-width: 400px) {
+    .metrics { grid-template-columns: 1fr; }
+    .metric + .metric { border-left: 0; border-top: 2px solid var(--ink); }
+    .bar .tag { display: none; }
+    h1.logo { font-size: 21px; }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after {
+      animation: none !important;
+      transition: none !important;
+    }
+  }
 </style>
 </head>
 <body>
+<a class="skip-link" href="#main">Skip to inspector</a>
+<div id="sr-status" class="sr-only" aria-live="polite" aria-atomic="true"></div>
+
 <header>
   <div class="mast">
-    <div class="group">
-      <svg width="34" height="32" viewBox="0 0 34 32" aria-hidden="true"><path fill="#cbff46" d="M0 30 14 2h7L7 30zm11 0 12-24 11 24h-8l-3-8-4 8z"/></svg>
-      <span class="logo">AegisAir</span><span class="caption">Egress inspector</span>
+    <div class="brand">
+      <svg width="34" height="32" viewBox="0 0 34 32" aria-hidden="true">
+        <path fill="#cbff46" d="M0 30 14 2h7L7 30zm11 0 12-24 11 24h-8l-3-8-4 8z"/>
+      </svg>
+      <h1 class="logo">AegisAir</h1>
+      <span class="caption">Egress inspector</span>
       <span id="demo" class="badge demo" hidden>Demo replay</span>
     </div>
-    <div class="group"><span id="conn" class="badge" role="status">SSE · linking</span>
-      <button id="simulate" type="button">▷ Simulate Demo Event Stream</button>
+    <div class="group">
+      <span id="conn" class="badge" role="status" aria-live="polite">SSE · linking</span>
+      <button id="restart-demo" type="button" class="hdr-btn subtle" hidden>↻ Restart</button>
+      <button id="simulate" type="button" class="hdr-btn">▷ Simulate Demo Event Stream</button>
     </div>
   </div>
 </header>
-<main>
-  <section class="system" aria-label="Session">
+
+<main id="main" tabindex="-1">
+  <div id="demo-banner" class="demo-banner" role="region" aria-label="Demo replay status" hidden>
+    <span><strong>Demo replay active</strong> · Synthetic events &amp; hashes only. Live SSE events stay buffered privately in the background.</span>
+    <span id="demo-progress" class="badge neutral">Step 0 / 0</span>
+  </div>
+
+  <section class="system" aria-label="Session configuration">
     <span class="group"><span class="label">Posture</span><span class="badge" id="posture">Unknown</span></span>
     <span class="group"><span class="label">Local SLM</span><b id="local">—</b></span>
     <span class="group"><span class="label">Decision gate</span><b id="gate">—</b></span>
-    <span class="group integrity"><span class="label">Audit chain integrity</span><span id="chain" class="badge">Pending</span></span>
+    <span class="group"><span class="label">Oracle</span><b id="oracle">—</b></span>
+    <span class="group"><span class="label">Profile</span><b id="profile">—</b></span>
+    <span class="group integrity">
+      <span class="label">Audit chain</span>
+      <span id="chain" class="badge">Pending</span>
+      <span id="head-hash" class="head-hash" hidden></span>
+    </span>
   </section>
+
   <section class="metrics" aria-label="Session metrics">
-    <div class="metric"><span class="label">On-device token ratio</span><strong id="ratio">—</strong><small id="tokens">Awaiting token counts</small></div>
-    <div class="metric"><span class="label">Leaks blocked</span><strong id="blocks" class="zero">0</strong><small>Stage 1 + 2 risk decisions</small></div>
-    <div class="metric"><span class="label">Approved egress bytes</span><strong id="bytes">0</strong><small>UTF-8 · user prompt only</small></div>
-    <div class="metric"><span class="label">Est. frontier cost</span><strong id="cost">$0.0000</strong><small>Input only · $3 / 1M est. tokens</small></div>
+    <div class="metric">
+      <span class="label">On-device token ratio</span>
+      <strong id="ratio">—</strong>
+      <small id="tokens">Awaiting token counts</small>
+    </div>
+    <div class="metric">
+      <span class="label">Leaks blocked</span>
+      <strong id="blocks" class="zero">0</strong>
+      <small id="blocks-sub">Stage 1 + 2 risk decisions</small>
+    </div>
+    <div class="metric">
+      <span class="label">Approved egress bytes</span>
+      <strong id="bytes">0</strong>
+      <small id="bytes-sub">UTF-8 · user prompt only</small>
+    </div>
+    <div class="metric">
+      <span class="label">Est. frontier cost</span>
+      <strong id="cost">$0.00000</strong>
+      <small>Input only · $3 / 1M est. tokens</small>
+    </div>
   </section>
+
   <div class="panes">
-    <section class="panel">
-      <div class="bar"><span class="number">01</span><h2>Local agent workspace actions</h2><span id="calls" class="tag">0 tools</span></div>
-      <div id="actions" class="scroll terminal" role="log"></div>
+    <section class="panel" aria-labelledby="pane-actions-title">
+      <div class="bar">
+        <span class="number" aria-hidden="true">01</span>
+        <h2 id="pane-actions-title">Local agent workspace actions</h2>
+        <span id="calls" class="tag">0 tools</span>
+      </div>
+      <div class="toolbar dark" role="region" aria-label="Workspace action filters">
+        <div class="filter-pills" role="group" aria-label="Filter actions by category">
+          <button type="button" class="pill" data-action-filter="all" aria-pressed="true">All <span class="cnt" data-action-count="all">0</span></button>
+          <button type="button" class="pill" data-action-filter="calls" aria-pressed="false">Tools <span class="cnt" data-action-count="calls">0</span></button>
+          <button type="button" class="pill" data-action-filter="blocks" aria-pressed="false">Blocks <span class="cnt" data-action-count="blocks">0</span></button>
+          <button type="button" class="pill" data-action-filter="passes" aria-pressed="false">Passes <span class="cnt" data-action-count="passes">0</span></button>
+          <button type="button" class="pill" data-action-filter="retries" aria-pressed="false">Retries <span class="cnt" data-action-count="retries">0</span></button>
+          <button type="button" class="pill" data-action-filter="oracle" aria-pressed="false">Oracle <span class="cnt" data-action-count="oracle">0</span></button>
+        </div>
+        <div class="search-wrap">
+          <input id="action-search" class="search-input" type="search" aria-label="Filter workspace actions" placeholder="Filter tool or detail…">
+          <button id="action-clear" type="button" class="mini-btn" hidden>Clear</button>
+        </div>
+        <span id="action-meta" class="meta-count" aria-live="polite"></span>
+      </div>
+      <div id="actions" class="scroll terminal" role="log" aria-live="polite" aria-relevant="additions text"></div>
     </section>
-    <section class="panel">
-      <div class="bar"><span class="number">02</span><h2>2-stage firewall gate</h2><span class="tag">Local only</span></div>
+
+    <section class="panel gate-panel" aria-labelledby="pane-gate-title">
+      <div class="bar">
+        <span class="number" aria-hidden="true">02</span>
+        <h2 id="pane-gate-title">2-stage firewall gate</h2>
+        <span id="gate-tag" class="tag">Local only</span>
+      </div>
+      <div id="inspect-banner" class="inspect-banner" hidden>
+        <span>Inspecting audit entry <strong id="inspect-seq">#001</strong></span>
+        <button id="inspect-latest" type="button" class="mini-btn">Return to latest</button>
+      </div>
       <div class="screen">
         <div id="stage1" class="verdict">01 / Deterministic · waiting</div>
-        <div class="between label"><span>02 / Probability</span><span id="stage2">Idle</span></div>
-        <div class="meter">IP risk<div class="track"><i></i></div><output>—</output></div>
-        <div class="meter">PII risk<div class="track"><i></i></div><output>—</output></div>
-        <div class="meter">Frontier-need<div class="track" style="--limit:45%"><i></i></div><output>—</output></div>
-        <div class="last" id="last" role="status"></div>
+        <div id="stage1-findings" class="chips" aria-label="Deterministic findings" hidden></div>
+        <div class="stage2-row">
+          <span class="label">02 / Probability<span id="gate-provider" class="provider-tag"></span></span>
+          <span id="stage2" class="stage2-status">Idle</span>
+        </div>
+        <div class="meter">
+          <span class="meter-label">IP risk<span class="meter-limit">Limit ≤ 5%</span></span>
+          <div class="track" role="meter" aria-label="Proprietary IP risk score" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" aria-valuetext="Not scored"><i></i></div>
+          <output>—</output>
+        </div>
+        <div class="meter">
+          <span class="meter-label">PII risk<span class="meter-limit">Limit ≤ 5%</span></span>
+          <div class="track" role="meter" aria-label="Identifiable entity or PII risk score" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" aria-valuetext="Not scored"><i></i></div>
+          <output>—</output>
+        </div>
+        <div class="meter">
+          <span class="meter-label">Frontier-need<span class="meter-limit">Target ≥ 45%</span></span>
+          <div class="track" style="--limit:45%" role="meter" aria-label="Frontier reasoning need score" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" aria-valuetext="Not scored"><i></i></div>
+          <output>—</output>
+        </div>
+        <div class="last-row">
+          <div class="last" id="last" role="status" aria-live="polite"></div>
+          <button id="jump-last-block" type="button" class="link-btn" hidden>Inspect block</button>
+        </div>
       </div>
     </section>
-    <section class="panel">
-      <div class="bar"><span class="number">03</span><h2>Stateless oracle outbound box</h2><span class="tag">Verbatim</span></div>
+
+    <section class="panel" aria-labelledby="pane-outbox-title">
+      <div class="bar">
+        <span class="number" aria-hidden="true">03</span>
+        <h2 id="pane-outbox-title">Stateless oracle outbound box</h2>
+        <span id="outbox-tag" class="tag">Verbatim</span>
+      </div>
+      <div class="toolbar" role="region" aria-label="Outbound prompt filter">
+        <div class="search-wrap" style="margin-left:0;max-width:none">
+          <input id="outbox-search" class="search-input" type="search" aria-label="Search outbound prompts" placeholder="Search verbatim outbound prompts…">
+          <button id="outbox-clear" type="button" class="mini-btn" hidden>Clear</button>
+        </div>
+        <span id="outbox-meta" class="meta-count" aria-live="polite"></span>
+      </div>
       <div id="outbox" class="scroll outbox"></div>
     </section>
-    <section class="panel">
-      <div class="bar"><span class="number">04</span><h2>Hash-chained audit ledger</h2><span class="tag" id="count">SHA-256</span></div>
+
+    <section class="panel" aria-labelledby="pane-ledger-title">
+      <div class="bar">
+        <span class="number" aria-hidden="true">04</span>
+        <h2 id="pane-ledger-title">Hash-chained audit ledger</h2>
+        <span class="tag" id="count">SHA-256 · 0</span>
+      </div>
+      <div class="toolbar" role="region" aria-label="Audit ledger filters">
+        <div class="filter-pills" role="group" aria-label="Filter audit entries by category">
+          <button type="button" class="pill" data-ledger-filter="all" aria-pressed="true">All <span class="cnt" data-ledger-count="all">0</span></button>
+          <button type="button" class="pill" data-ledger-filter="blocks" aria-pressed="false">Blocked <span class="cnt" data-ledger-count="blocks">0</span></button>
+          <button type="button" class="pill" data-ledger-filter="approved" aria-pressed="false">Approved <span class="cnt" data-ledger-count="approved">0</span></button>
+          <button type="button" class="pill" data-ledger-filter="other" aria-pressed="false">Review <span class="cnt" data-ledger-count="other">0</span></button>
+          <button type="button" class="pill" data-ledger-filter="delivery" aria-pressed="false">Delivery <span class="cnt" data-ledger-count="delivery">0</span></button>
+        </div>
+        <div class="search-wrap">
+          <input id="ledger-search" class="search-input" type="search" aria-label="Search audit ledger" placeholder="Search #seq, outcome, hash…">
+          <button id="ledger-clear" type="button" class="mini-btn" hidden>Clear</button>
+        </div>
+        <button id="ledger-toggle-all" type="button" class="mini-btn" aria-expanded="false">Expand all</button>
+        <span id="ledger-meta" class="meta-count" aria-live="polite"></span>
+      </div>
       <div id="ledger" class="scroll"></div>
     </section>
   </div>
-  <footer><span id="note">Loopback only · Waiting for session</span>
-    <span class="group" id="links"><a href="/api/status">Status JSON</a><a href="/api/audit">Audit JSON</a></span>
+
+  <footer>
+    <span id="note">Loopback only · Waiting for session</span>
+    <span class="group" id="links">
+      <a href="/api/status">Status JSON</a>
+      <a href="/api/audit">Audit JSON</a>
+    </span>
   </footer>
 </main>
+
 <script>
   "use strict";
   const $ = id => document.getElementById(id);
   const offline = location.protocol === "file:";
-  const format = n => n.toLocaleString("en-US");
-  const clock = at => new Date(at).toTimeString().slice(0,8);
-  const bytes = text => new TextEncoder().encode(text).length;
-  const modes = {"strict-airgap":"STRICT AIR-GAP","virtual-airgap":"VIRTUAL AIR-GAP","hybrid-auto":"HYBRID AUTO"};
+  const format = n => Number(n || 0).toLocaleString("en-US");
+  const clock = at => {
+    const d = new Date(at);
+    return Number.isNaN(d.getTime()) ? "--:--:--" : d.toTimeString().slice(0, 8);
+  };
+  const bytes = text => new TextEncoder().encode(String(text || "")).length;
+  const modes = {
+    "strict-airgap": { label: "STRICT AIR-GAP", cls: "posture-strict" },
+    "virtual-airgap": { label: "VIRTUAL AIR-GAP", cls: "posture-virtual" },
+    "hybrid-auto": { label: "HYBRID AUTO", cls: "posture-hybrid" },
+  };
+  const BLOCK_OUTCOMES = new Set(["deterministic_block", "risk_block", "blocked_offline", "gate_error", "invalid_request"]);
+  const APPROVED_OUTCOMES = new Set(["human_approved", "auto_approved"]);
+  const REVIEW_OUTCOMES = new Set(["return_local", "human_rejected", "human_edited"]);
+
   function element(tag, text, className = "") {
     const node = document.createElement(tag);
-    node.textContent = text;
-    node.className = className;
+    if (text !== undefined && text !== null) node.textContent = text;
+    if (className) node.className = className;
     return node;
   }
-  function fresh() {
-    return { status:{models:{}}, kpi:{}, actions:[], sent:[], entries:[], verification:null,
-      connection:offline ? "File preview" : "SSE · linking", tone:"", blocked:"" };
+
+  function announce(message) {
+    const sr = $("sr-status");
+    if (!sr) return;
+    sr.textContent = "";
+    sr.textContent = message;
   }
+
+  function randomHex(byteCount) {
+    const buf = new Uint8Array(byteCount);
+    if (typeof crypto !== "undefined" && typeof crypto.getRandomValues === "function") {
+      crypto.getRandomValues(buf);
+    } else {
+      for (let i = 0; i < byteCount; i++) buf[i] = Math.floor(Math.random() * 256);
+    }
+    return Array.from(buf, v => v.toString(16).padStart(2, "0")).join("");
+  }
+
+  function syntheticUuid() {
+    const h = randomHex(16);
+    return `${h.slice(0, 8)}-${h.slice(8, 12)}-4${h.slice(13, 16)}-a${h.slice(17, 20)}-${h.slice(20, 32)}`;
+  }
+
+  async function copyText(text, button, label = "Copy") {
+    let ok = false;
+    try {
+      if (navigator.clipboard && typeof navigator.clipboard.writeText === "function") {
+        await navigator.clipboard.writeText(text);
+        ok = true;
+      }
+    } catch {
+      ok = false;
+    }
+    if (!ok) {
+      try {
+        const ta = document.createElement("textarea");
+        ta.value = text;
+        ta.setAttribute("readonly", "");
+        ta.style.position = "fixed";
+        ta.style.opacity = "0";
+        document.body.appendChild(ta);
+        ta.select();
+        ok = document.execCommand && document.execCommand("copy");
+        ta.remove();
+      } catch {
+        ok = false;
+      }
+    }
+    if (button) {
+      const next = ok ? "Copied" : "Copy failed";
+      button.textContent = next;
+      announce(ok ? "Copied to clipboard." : "Unable to copy to clipboard.");
+      setTimeout(() => { button.textContent = label; }, 1400);
+    }
+  }
+
+  function fresh() {
+    return {
+      status: { models: {} },
+      kpi: {},
+      actions: [],
+      sent: [],
+      entries: [],
+      verification: null,
+      review: null,
+      connection: offline ? "File preview" : "SSE · linking",
+      tone: "",
+      blocked: "",
+      selectedEntryHash: null,
+      replayStep: 0,
+      replayTotal: 0,
+      filters: {
+        actionKind: "all",
+        actionQuery: "",
+        outboxQuery: "",
+        ledgerKind: "all",
+        ledgerQuery: "",
+      },
+    };
+  }
+
   const live = fresh();
   let active = live;
   let timer;
+  let lastBlockHash = null;
+
+  function actionCategory(kind) {
+    if (kind === "CALL" || kind === "DONE") return "calls";
+    if (kind === "BLOCK") return "blocks";
+    if (kind === "PASS") return "passes";
+    if (kind === "RETRY") return "retries";
+    if (kind === "SEND") return "oracle";
+    return "calls";
+  }
+
+  function ledgerCategory(entry) {
+    if (entry.event?.kind === "delivery") return "delivery";
+    const outcome = entry.event?.decision?.outcome || "";
+    if (BLOCK_OUTCOMES.has(outcome)) return "blocks";
+    if (APPROVED_OUTCOMES.has(outcome)) return "approved";
+    if (REVIEW_OUTCOMES.has(outcome)) return "other";
+    return "other";
+  }
+
+  function outcomeTone(entry) {
+    if (entry.event?.kind === "delivery") {
+      return entry.event.status === "succeeded" ? "ok" : "bad";
+    }
+    const outcome = entry.event?.decision?.outcome || "";
+    if (BLOCK_OUTCOMES.has(outcome)) return "bad";
+    if (APPROVED_OUTCOMES.has(outcome)) return "ok";
+    if (outcome === "human_edited") return "info";
+    return "neutral";
+  }
+
+  function entryLabel(entry) {
+    if (entry.event?.kind === "delivery") return "delivery_" + entry.event.status;
+    return entry.event?.decision?.outcome || "unknown";
+  }
+
+  function entryCue(entry) {
+    if (entry.event?.kind === "delivery") return entry.mode || "delivery";
+    const d = entry.event?.decision;
+    if (!d) return "";
+    if (d.result?.findings?.length) return d.result.findings.join(" + ");
+    if (d.result?.reason) return d.result.reason;
+    if (d.reason) return d.reason;
+    if (d.scores) {
+      return `IP ${(d.scores.contains_proprietary_ip * 100).toFixed(0)}% · PII ${(d.scores.contains_identifiable_entity_or_pii * 100).toFixed(0)}% · Need ${(d.scores.requires_frontier_reasoning * 100).toFixed(0)}%`;
+    }
+    return entry.mode || "";
+  }
+
+  function syncFilterInputs() {
+    const f = active.filters;
+    $("action-search").value = f.actionQuery;
+    $("outbox-search").value = f.outboxQuery;
+    $("ledger-search").value = f.ledgerQuery;
+    document.querySelectorAll("[data-action-filter]").forEach(btn => {
+      btn.setAttribute("aria-pressed", String(btn.dataset.actionFilter === f.actionKind));
+    });
+    document.querySelectorAll("[data-ledger-filter]").forEach(btn => {
+      btn.setAttribute("aria-pressed", String(btn.dataset.ledgerFilter === f.ledgerKind));
+    });
+  }
+
   function session() {
-    const {status,connection,tone} = active;
+    const { status, connection, tone } = active;
     const replay = active !== live;
+    const models = status.models || {};
+    const modeInfo = modes[status.posture];
+
     $("demo").hidden = !replay;
+    $("demo-banner").hidden = !replay;
+    $("restart-demo").hidden = !replay;
     $("links").hidden = replay || offline;
     $("simulate").textContent = replay ? "× Exit replay" : "▷ Simulate Demo Event Stream";
+    if (replay) {
+      $("demo-progress").textContent = `Step ${active.replayStep} / ${active.replayTotal}`;
+    }
+
     $("conn").textContent = connection;
-    $("conn").className = "badge " + tone;
-    $("posture").textContent = modes[status.posture] || "Unknown";
-    $("local").textContent = status.models.local || "—";
-    $("gate").textContent = status.models.gate || (status.posture === "strict-airgap" ? "Disabled" : "—");
-    $("note").textContent = replay ? "DEMO REPLAY · Synthetic data and links · No network calls or ledger writes" :
-      offline ? "File preview · Select Simulate Demo Event Stream to begin" :
-      "127.0.0.1 · " + (status.profile || "Connecting") + " · Session counters / workspace ledger";
+    $("conn").className = "badge" + (tone ? " " + tone : "");
+
+    $("posture").textContent = modeInfo ? modeInfo.label : "Unknown";
+    $("posture").className = "badge" + (modeInfo ? " " + modeInfo.cls : "");
+    $("local").textContent = models.local || "—";
+    $("gate").textContent = models.gate || (status.posture === "strict-airgap" ? "Disabled" : "—");
+    $("oracle").textContent = status.posture === "strict-airgap"
+      ? "Disabled"
+      : (models.oracle || "Unconfigured");
+    $("profile").textContent = status.profile || "—";
+
+    $("note").textContent = replay
+      ? "DEMO REPLAY · Synthetic data and links · No network calls or ledger writes"
+      : offline
+        ? "File preview · Select Simulate Demo Event Stream to begin"
+        : "127.0.0.1 · " + (status.profile || "Connecting") + " · Session counters / workspace ledger";
   }
+
   function metrics() {
-    const k = active.kpi;
+    const k = active.kpi || {};
     const local = (k.promptTokens || 0) + (k.completionTokens || 0);
     const remote = k.egressTokens || 0;
     $("ratio").textContent = local + remote ? (100 * local / (local + remote)).toFixed(1) + "%" : "—";
     $("tokens").textContent = `${format(local)} local / ~${format(remote)} outbound`;
     $("blocks").textContent = format(k.leaksBlocked || 0);
     $("blocks").className = k.leaksBlocked ? "" : "zero";
+    $("blocks-sub").textContent = k.rewrites
+      ? `Stage 1 + 2 risk decisions · ${format(k.rewrites)} ${k.rewrites === 1 ? "rewrite" : "rewrites"}`
+      : "Stage 1 + 2 risk decisions";
     $("bytes").textContent = format(k.egressBytes || 0);
+    $("bytes-sub").textContent = k.oracleCalls
+      ? `UTF-8 · ${format(k.oracleCalls)} confirmed ${k.oracleCalls === 1 ? "call" : "calls"}`
+      : "UTF-8 · user prompt only";
     $("cost").textContent = "$" + (remote * 3 / 1e6).toFixed(5);
-    $("calls").textContent = `${k.toolCalls || 0} tools`;
+    $("calls").textContent = `${format(k.toolCalls || 0)} tools`;
   }
+
   function actions() {
-    const rows = active.actions.map(({at,kind,text}) => {
-      const row = element("div","","row");
-      row.append(element("time",clock(at)),element("b",kind,kind === "BLOCK" ? "warn" : ""),element("span",text));
+    const counts = { all: active.actions.length, calls: 0, blocks: 0, passes: 0, retries: 0, oracle: 0 };
+    for (const item of active.actions) {
+      counts[actionCategory(item.kind)] += 1;
+    }
+    document.querySelectorAll("[data-action-count]").forEach(node => {
+      node.textContent = String(counts[node.dataset.actionCount] || 0);
+    });
+
+    const f = active.filters;
+    const query = f.actionQuery.trim().toLowerCase();
+    const filtered = active.actions.filter(item => {
+      if (f.actionKind !== "all" && actionCategory(item.kind) !== f.actionKind) return false;
+      if (query) {
+        const hay = `${item.kind} ${item.text} ${clock(item.at)}`.toLowerCase();
+        if (!hay.includes(query)) return false;
+      }
+      return true;
+    });
+
+    const hasFilter = f.actionKind !== "all" || query.length > 0;
+    $("action-clear").hidden = !hasFilter;
+    $("action-meta").textContent = hasFilter
+      ? `${filtered.length} / ${active.actions.length} shown`
+      : (active.actions.length ? `${active.actions.length} events` : "");
+
+    if (!active.actions.length) {
+      const wait = element("div", "", "empty");
+      wait.append(element("span", "Waiting for local agent", "empty-waiting"));
+      $("actions").replaceChildren(wait);
+      return;
+    }
+
+    if (!filtered.length) {
+      const box = element("div", "", "empty");
+      box.append(element("span", "No workspace actions match the active filter."));
+      const reset = element("button", "Reset action filter", "mini-btn");
+      reset.type = "button";
+      reset.onclick = () => {
+        active.filters.actionKind = "all";
+        active.filters.actionQuery = "";
+        syncFilterInputs();
+        actions();
+        announce("Workspace action filter cleared.");
+      };
+      box.append(reset);
+      $("actions").replaceChildren(box);
+      return;
+    }
+
+    const kindClass = {
+      CALL: "kind-tag kind-call",
+      DONE: "kind-tag kind-done",
+      BLOCK: "kind-tag kind-block",
+      PASS: "kind-tag kind-pass",
+      RETRY: "kind-tag kind-retry",
+      SEND: "kind-tag kind-send",
+    };
+
+    const rows = filtered.map(({ at, kind, text }) => {
+      const row = element("div", "", "row");
+      row.append(
+        element("time", clock(at)),
+        element("span", kind, kindClass[kind] || "kind-tag"),
+        element("span", text),
+      );
       return row;
     });
-    $("actions").replaceChildren(...rows.length ? rows : [element("div","Waiting for local agent","empty")]);
+    $("actions").replaceChildren(...rows);
   }
+
   function outbox() {
-    const receipts = active.sent.map(({at,event}) => {
-      const article = element("article","","receipt");
-      article.append(element("div",`${clock(at)} · HTTP ${event.status} · ${bytes(event.text)} B`,"label"),element("pre",event.text));
+    const query = active.filters.outboxQuery.trim().toLowerCase();
+    const filtered = active.sent.filter(({ at, event }) => {
+      if (!query) return true;
+      const hay = `${event.text || ""} ${event.status || ""} ${clock(at)}`.toLowerCase();
+      return hay.includes(query);
+    });
+
+    const hasFilter = query.length > 0;
+    $("outbox-clear").hidden = !hasFilter;
+    $("outbox-meta").textContent = hasFilter
+      ? `${filtered.length} / ${active.sent.length} shown`
+      : (active.sent.length ? `${active.sent.length} ${active.sent.length === 1 ? "receipt" : "receipts"}` : "");
+
+    if (!active.sent.length) {
+      const msg = active.status.posture === "strict-airgap"
+        ? "Offline · Oracle disabled"
+        : "No confirmed outbound prompts this session";
+      $("outbox").replaceChildren(element("div", msg, "empty"));
+      return;
+    }
+
+    if (!filtered.length) {
+      const box = element("div", "", "empty");
+      box.append(element("span", "No outbound prompts match your search."));
+      const reset = element("button", "Clear search", "mini-btn");
+      reset.type = "button";
+      reset.onclick = () => {
+        active.filters.outboxQuery = "";
+        syncFilterInputs();
+        outbox();
+        announce("Outbound prompt search cleared.");
+      };
+      box.append(reset);
+      $("outbox").replaceChildren(box);
+      return;
+    }
+
+    const receipts = filtered.map(({ at, event }) => {
+      const article = element("article", "", "receipt");
+      const head = element("div", "", "receipt-head");
+      const meta = element("div", "", "receipt-meta");
+      const okStatus = event.status >= 200 && event.status < 300;
+      const byteLen = bytes(event.text);
+      const estTokens = Math.ceil(byteLen / 4);
+      meta.append(
+        element("span", clock(at)),
+        element("span", `HTTP ${event.status}`, "outcome-pill " + (okStatus ? "ok" : "bad")),
+        element("span", `${format(byteLen)} B · ~${format(estTokens)} tok`),
+      );
+      const copyBtn = element("button", "Copy prompt", "mini-btn");
+      copyBtn.type = "button";
+      copyBtn.setAttribute("aria-label", `Copy outbound prompt from ${clock(at)}`);
+      copyBtn.onclick = () => { void copyText(event.text || "", copyBtn, "Copy prompt"); };
+      head.append(meta, copyBtn);
+      article.append(head, element("pre", event.text));
       return article;
     });
-    $("outbox").replaceChildren(...receipts.length ? receipts : [element("div",
-      active.status.posture === "strict-airgap" ? "Offline · Oracle disabled" : "No confirmed outbound prompts this session","empty")]);
+    $("outbox").replaceChildren(...receipts);
   }
+
+  function updateMeters(values, strictOrBlocked) {
+    const labels = ["IP risk", "PII risk", "Frontier-need"];
+    document.querySelectorAll(".meter").forEach((meter, i) => {
+      const v = strictOrBlocked ? undefined : values[i];
+      const track = meter.querySelector(".track");
+      const fill = meter.querySelector("i");
+      const pct = v == null ? 0 : Math.max(0, Math.min(100, v * 100));
+      fill.style.width = `${v == null ? 0 : pct}%`;
+      if (i < 2) {
+        fill.className = v != null && v > 0.05 ? "risk" : "";
+      } else {
+        fill.className = v != null && v >= 0.45 ? "need-ok" : "";
+      }
+      const text = v == null ? "—" : `${pct.toFixed(1)}%`;
+      meter.querySelector("output").textContent = text;
+      track.setAttribute("aria-valuenow", v == null ? "0" : pct.toFixed(1));
+      track.setAttribute("aria-valuetext", v == null ? `${labels[i]} not scored` : `${labels[i]} ${text}`);
+    });
+  }
+
   function firewall(flash = false) {
     const strict = active.status.posture === "strict-airgap";
-    const decision = strict ? null : active.review || active.entries.find(entry => entry.event.kind === "decision")?.event.decision;
+    let inspectedEntry = null;
+    if (active.selectedEntryHash) {
+      inspectedEntry = active.entries.find(
+        e => e.hash === active.selectedEntryHash && e.event?.kind === "decision",
+      ) || null;
+      if (!inspectedEntry) active.selectedEntryHash = null;
+    }
+
+    const banner = $("inspect-banner");
+    banner.hidden = !inspectedEntry;
+    if (inspectedEntry) {
+      $("inspect-seq").textContent = `#${String(inspectedEntry.sequence).padStart(3, "0")}`;
+      $("gate-tag").textContent = "Inspecting";
+    } else {
+      $("gate-tag").textContent = strict ? "Disabled" : "Local only";
+    }
+
+    const latestDecisionEntry = active.entries.find(entry => entry.event?.kind === "decision");
+    const decision = inspectedEntry
+      ? inspectedEntry.event.decision
+      : (strict ? null : active.review || latestDecisionEntry?.event.decision || null);
+
+    const isPinned = Boolean(inspectedEntry);
+    const localBlock = !isPinned ? active.blocked : "";
     const scores = decision?.scores;
     const outcome = decision?.outcome;
-    const rules = decision?.result?.findings?.join(" + ") || decision?.result?.reason;
+    const findings = decision?.result?.findings || [];
+    const detReason = decision?.result?.reason;
+    const rules = findings.join(" + ") || detReason;
     const risk = outcome === "risk_block";
-    const blocked = Boolean(rules || risk || active.blocked || outcome === "gate_error");
-    const pass = Boolean(scores || outcome === "gate_error");
+    const gateErr = outcome === "gate_error";
+    const offlineBlock = outcome === "blocked_offline" || localBlock === "strict-airgap";
+    const invalidReq = outcome === "invalid_request";
+    const passedStage1 = Boolean(scores || gateErr);
+    const blocked = Boolean(rules || risk || localBlock || gateErr || offlineBlock || invalidReq);
+
     const stage = $("stage1");
-    stage.textContent = "01 / " + (active.blocked ? "BLOCK · " + active.blocked :
-      strict ? "OFFLINE · Dispatch disabled" : rules ? "BLOCK · " + rules :
-      pass ? "PASS · Deterministic checks" : outcome || "Deterministic · waiting");
-    stage.className = "verdict " + (rules || active.blocked ? "bad" : pass ? "ok" : "");
+    if (localBlock) {
+      stage.textContent = "01 / BLOCK · " + localBlock;
+      stage.className = "verdict bad";
+    } else if (offlineBlock || (strict && !isPinned)) {
+      stage.textContent = "01 / OFFLINE · Dispatch disabled";
+      stage.className = "verdict" + (offlineBlock ? " bad" : "");
+    } else if (invalidReq) {
+      stage.textContent = "01 / BLOCK · Invalid oracle request";
+      stage.className = "verdict bad";
+    } else if (rules) {
+      stage.textContent = "01 / " + (detReason ? "ERROR · " : "BLOCK · ") + rules;
+      stage.className = "verdict bad";
+    } else if (passedStage1) {
+      stage.textContent = "01 / PASS · Deterministic checks";
+      stage.className = "verdict ok";
+    } else {
+      stage.textContent = "01 / " + (outcome ? outcome.replaceAll("_", " ") : "Deterministic · waiting");
+      stage.className = "verdict";
+    }
+
+    const chips = $("stage1-findings");
+    if (findings.length) {
+      chips.hidden = false;
+      chips.replaceChildren(...findings.map(f => element("span", f.replaceAll("_", " "), "chip")));
+    } else {
+      chips.hidden = true;
+      chips.replaceChildren();
+    }
+
+    $("gate-provider").textContent = decision?.provider ? `(${decision.provider})` : "";
+
     const second = $("stage2");
-    second.textContent = strict ? "Disabled" : pass ? (decision.reason || outcome).replaceAll("_"," ") : "Not scored";
-    second.className = risk || outcome === "gate_error" ? "badge bad" : "";
-    if (blocked && flash) {
-      const target = risk || outcome === "gate_error" ? second : stage;
+    if (strict && !isPinned) {
+      second.textContent = "Disabled";
+      second.className = "stage2-status";
+    } else if (passedStage1) {
+      const label = (decision.reason ? `${outcome} · ${decision.reason}` : outcome).replaceAll("_", " ");
+      second.textContent = label;
+      if (risk || gateErr) second.className = "badge bad";
+      else if (APPROVED_OUTCOMES.has(outcome)) second.className = "badge ok";
+      else if (outcome === "awaiting_review") second.className = "badge demo";
+      else if (outcome === "human_edited") second.className = "badge info";
+      else second.className = "badge neutral";
+    } else {
+      second.textContent = "Not scored";
+      second.className = "stage2-status";
+    }
+
+    if (blocked && flash && !isPinned) {
+      const target = risk || gateErr ? second : stage;
       target.classList.remove("flash");
       void target.offsetWidth;
       target.classList.add("flash");
     }
-    const values = [scores?.contains_proprietary_ip,scores?.contains_identifiable_entity_or_pii,scores?.requires_frontier_reasoning];
-    document.querySelectorAll(".meter").forEach((meter,i) => {
-      const v = strict || active.blocked ? undefined : values[i];
-      const fill = meter.querySelector("i");
-      fill.style.width = `${(v || 0)*100}%`;
-      fill.className = i < 2 && v > .05 ? "risk" : "";
-      meter.querySelector("output").textContent = v == null ? "—" : `${(v * 100).toFixed(1)}%`;
-    });
-    const previous = active.entries.find(({event}) => event.decision?.result?.findings || event.decision?.outcome === "risk_block");
+
+    const values = [
+      scores?.contains_proprietary_ip,
+      scores?.contains_identifiable_entity_or_pii,
+      scores?.requires_frontier_reasoning,
+    ];
+    updateMeters(values, (strict && !isPinned) || Boolean(localBlock));
+
+    const previous = active.entries.find(
+      ({ event }) => event?.kind === "decision" && (
+        event.decision?.result?.findings
+        || event.decision?.result?.reason
+        || event.decision?.outcome === "risk_block"
+        || event.decision?.outcome === "gate_error"
+      ),
+    );
+    lastBlockHash = previous ? previous.hash : null;
     const details = previous?.event.decision;
-    $("last").textContent = previous ? `Last block #${previous.sequence} / ` + (details.result?.findings?.join(" + ") ||
-      [details.scores.contains_proprietary_ip > .05 && "IP risk",details.scores.contains_identifiable_entity_or_pii > .05 && "PII risk"].filter(Boolean).join(" + ")) : "";
+    let summaryText = "";
+    if (previous && details) {
+      if (details.result?.findings?.length) {
+        summaryText = details.result.findings.join(" + ");
+      } else if (details.result?.reason) {
+        summaryText = details.result.reason;
+      } else if (details.outcome === "gate_error") {
+        summaryText = `gate error (${details.reason || "unknown"})`;
+      } else if (details.scores) {
+        summaryText = [
+          details.scores.contains_proprietary_ip > 0.05 && "IP risk",
+          details.scores.contains_identifiable_entity_or_pii > 0.05 && "PII risk",
+        ].filter(Boolean).join(" + ") || "risk block";
+      }
+      $("last").textContent = `Last block #${previous.sequence} / ${summaryText}`;
+      $("jump-last-block").hidden = false;
+    } else {
+      $("last").textContent = "";
+      $("jump-last-block").hidden = true;
+    }
   }
+
+  function buildMetaItem(label, value, title) {
+    const wrap = document.createElement("div");
+    wrap.append(element("dt", label));
+    const dd = element("dd", value);
+    if (title) dd.title = title;
+    wrap.append(dd);
+    return wrap;
+  }
+
   function ledger(flash = false) {
-    const {entries,verification} = active;
+    const { entries, verification } = active;
     $("chain").textContent = !verification ? "Pending" : verification.valid ? "✓ Verified" : "× Tampered";
-    $("chain").className = "badge " + (!verification ? "" : verification.valid ? "ok" : "bad");
-    $("count").textContent = `SHA-256 · ${verification?.entries || 0}`;
+    $("chain").className = "badge" + (!verification ? "" : verification.valid ? " ok" : " bad");
+    $("count").textContent = `SHA-256 · ${format(verification?.entries || 0)}`;
+
+    const headNode = $("head-hash");
+    if (verification?.valid && verification.head) {
+      headNode.hidden = false;
+      headNode.textContent = `HEAD ${verification.head.slice(0, 8)}`;
+      headNode.title = `Chain head SHA-256: ${verification.head}`;
+    } else if (verification && !verification.valid) {
+      headNode.hidden = false;
+      headNode.textContent = verification.reason
+        ? `${verification.reason}${verification.line ? ` · L${verification.line}` : ""}`
+        : "unverified";
+      headNode.title = "Audit chain verification failed";
+    } else {
+      headNode.hidden = true;
+    }
+
+    const counts = { all: entries.length, blocks: 0, approved: 0, other: 0, delivery: 0 };
+    for (const e of entries) counts[ledgerCategory(e)] += 1;
+    document.querySelectorAll("[data-ledger-count]").forEach(node => {
+      node.textContent = String(counts[node.dataset.ledgerCount] || 0);
+    });
+
+    if (verification && !verification.valid) {
+      const alert = element("div", "", "tamper-alert");
+      alert.setAttribute("role", "alert");
+      const reason = verification.reason ? ` (${verification.reason}${verification.line ? ` at line ${verification.line}` : ""})` : "";
+      alert.append(
+        element("strong", "Audit chain verification failed · Entries withheld"),
+        element("span", `Unverified ledger entries are hidden to preserve integrity${reason}. Run verify-audit to inspect the JSONL chain on disk.`),
+      );
+      $("ledger").replaceChildren(alert);
+      $("ledger-meta").textContent = "Withheld";
+      $("ledger-toggle-all").hidden = true;
+      firewall(flash);
+      return;
+    }
+
+    const f = active.filters;
+    const query = f.ledgerQuery.trim().toLowerCase();
+    const visibleEntries = entries.slice(0, 100).filter(entry => {
+      if (f.ledgerKind !== "all" && ledgerCategory(entry) !== f.ledgerKind) return false;
+      if (query) {
+        const hay = [
+          `#${entry.sequence}`,
+          String(entry.sequence).padStart(3, "0"),
+          entryLabel(entry),
+          entryCue(entry),
+          entry.mode || "",
+          entry.attemptId || "",
+          entry.hash || "",
+          entry.previousHash || "",
+          entry.requestHash || "",
+          entry.event?.decision?.provider || "",
+        ].join(" ").toLowerCase();
+        if (!hay.includes(query)) return false;
+      }
+      return true;
+    });
+
+    const hasFilter = f.ledgerKind !== "all" || query.length > 0;
+    $("ledger-clear").hidden = !hasFilter;
+    $("ledger-toggle-all").hidden = !visibleEntries.length;
+    $("ledger-meta").textContent = hasFilter
+      ? `${visibleEntries.length} / ${entries.length} shown`
+      : (entries.length ? `${entries.length} ${entries.length === 1 ? "entry" : "entries"}` : "");
+
     const open = new Set([...$("ledger").querySelectorAll("details[open]")].map(row => row.dataset.hash));
-    const rows = entries.slice(0,100).map(entry => {
+
+    if (!entries.length) {
+      $("ledger").replaceChildren(element("div", "No audit entries yet", "empty"));
+      firewall(flash);
+      return;
+    }
+
+    if (!visibleEntries.length) {
+      const box = element("div", "", "empty");
+      box.append(element("span", "No audit entries match the active filter."));
+      const reset = element("button", "Reset ledger filter", "mini-btn");
+      reset.type = "button";
+      reset.onclick = () => {
+        active.filters.ledgerKind = "all";
+        active.filters.ledgerQuery = "";
+        syncFilterInputs();
+        ledger();
+        announce("Audit ledger filter cleared.");
+      };
+      box.append(reset);
+      $("ledger").replaceChildren(box);
+      firewall(flash);
+      return;
+    }
+
+    const rows = visibleEntries.map(entry => {
       const details = document.createElement("details");
+      details.className = "ledger-entry" + (active.selectedEntryHash === entry.hash ? " inspected" : "");
       details.dataset.hash = entry.hash;
       details.open = open.has(entry.hash);
+
       const line = document.createElement("summary");
-      const label = entry.event.decision?.outcome || "delivery_" + entry.event.status;
-      line.append(element("span",`#${String(entry.sequence).padStart(3,"0")}`,"muted"),
-        element("b",label),element("code",`${entry.previousHash.slice(0,8)} → ${entry.hash.slice(0,8)}`));
-      details.append(line,element("pre",JSON.stringify(entry,null,2)));
+      const label = entryLabel(entry);
+      const tone = outcomeTone(entry);
+      const cue = entryCue(entry);
+      const prevShort = (entry.previousHash || "").slice(0, 8);
+      const hashShort = (entry.hash || "").slice(0, 8);
+
+      line.append(
+        element("span", `#${String(entry.sequence).padStart(3, "0")}`, "seq-num"),
+        element("span", label.replaceAll("_", " "), "outcome-pill " + tone),
+        element("span", cue, "summary-cue"),
+        element("code", `${prevShort} → ${hashShort}`),
+      );
+
+      const body = element("div", "", "entry-body");
+      const actionBar = element("div", "", "entry-actions");
+
+      if (entry.event?.kind === "decision") {
+        const pinned = active.selectedEntryHash === entry.hash;
+        const inspectBtn = element("button", pinned ? "Inspecting in gate" : "Inspect in gate", "mini-btn" + (pinned ? " active" : ""));
+        inspectBtn.type = "button";
+        inspectBtn.setAttribute("aria-pressed", String(pinned));
+        inspectBtn.onclick = () => {
+          active.selectedEntryHash = pinned ? null : entry.hash;
+          ledger();
+          announce(active.selectedEntryHash
+            ? `Inspecting audit entry #${entry.sequence} in firewall gate.`
+            : "Returned firewall gate to latest decision.");
+        };
+        actionBar.append(inspectBtn);
+      }
+
+      const jsonText = JSON.stringify(entry, null, 2);
+      const copyBtn = element("button", "Copy JSON", "mini-btn");
+      copyBtn.type = "button";
+      copyBtn.onclick = () => { void copyText(jsonText, copyBtn, "Copy JSON"); };
+      actionBar.append(copyBtn);
+
+      if (entry.simulated) {
+        actionBar.append(element("span", "Simulated", "outcome-pill demo"));
+      }
+
+      const meta = element("dl", "", "meta-grid");
+      meta.append(
+        buildMetaItem("Timestamp", entry.timestamp || "—"),
+        buildMetaItem("Mode", entry.mode || "—"),
+        buildMetaItem("Attempt ID", entry.attemptId ? entry.attemptId.slice(0, 18) + (entry.attemptId.length > 18 ? "…" : "") : "—", entry.attemptId || ""),
+        buildMetaItem("Request SHA-256", entry.requestHash ? entry.requestHash.slice(0, 16) + "…" : "none", entry.requestHash || ""),
+        buildMetaItem("Chain link", entry.sequence === 1 ? `GENESIS → ${hashShort}` : `${prevShort} → ${hashShort}`, `${entry.previousHash} -> ${entry.hash}`),
+      );
+      if (entry.event?.decision?.provider) {
+        meta.append(buildMetaItem("Gate provider", entry.event.decision.provider));
+      }
+
+      body.append(actionBar, meta, element("pre", jsonText));
+      details.append(line, body);
       return details;
     });
-    $("ledger").replaceChildren(...rows.length ? rows : [element("div",
-      verification && !verification.valid ? "Verification failed · Entries withheld" : "No audit entries yet","empty")]);
+
+    $("ledger").replaceChildren(...rows);
+    updateExpandAllButton();
     firewall(flash);
   }
-  function update(state,kind,data) {
+
+  function updateExpandAllButton() {
+    const details = [...$("ledger").querySelectorAll("details.ledger-entry")];
+    const btn = $("ledger-toggle-all");
+    if (!details.length) return;
+    const allOpen = details.every(d => d.open);
+    btn.textContent = allOpen ? "Collapse all" : "Expand all";
+    btn.setAttribute("aria-expanded", String(allOpen));
+  }
+
+  function update(state, kind, data) {
     const visible = state === active;
     if (kind === "agent") {
-      const {event,at} = data;
+      const { event, at } = data;
       if (event.kind === "review") {
-        state.review = { outcome:"awaiting_review", scores:event.scores };
+        state.review = { outcome: "awaiting_review", scores: event.scores };
         state.blocked = "";
         if (visible) firewall();
         return;
@@ -305,85 +1757,337 @@
         return;
       }
       if (event.kind === "outbound") {
-        state.sent = [data,...state.sent].slice(0,20);
+        state.sent = [data, ...state.sent].slice(0, 50);
         if (visible) outbox();
         return;
       }
       const item = {
-        local_tool:["CALL",event.name], local_final:["DONE","Answer returned locally"],
-        retry:["RETRY",`Rewrite ${event.attempt}`], firewall_block:["BLOCK",event.detail],
-        firewall_pass:["PASS","Outbound review passed"], oracle:["SEND","Oracle requested"]
+        local_tool: ["CALL", event.name],
+        local_final: ["DONE", "Answer returned locally"],
+        retry: ["RETRY", `Rewrite ${event.attempt}`],
+        firewall_block: ["BLOCK", event.detail],
+        firewall_pass: ["PASS", "Outbound review passed"],
+        oracle: ["SEND", "Oracle requested"],
       }[event.kind];
       if (!item) return;
-      state.actions = [{at,kind:item[0],text:item[1]},...state.actions].slice(0,80);
+      state.actions = [{ at, kind: item[0], text: item[1] }, ...state.actions].slice(0, 200);
       if (event.kind === "firewall_block" && event.detail === "strict-airgap") state.blocked = event.detail;
+      if (event.kind === "firewall_pass" || event.kind === "firewall_block") state.review = null;
       if (event.kind === "firewall_pass") state.blocked = "";
-      if (visible) { actions(); firewall(Boolean(state.blocked)); }
+      if (visible) {
+        actions();
+        firewall(Boolean(state.blocked));
+      }
     } else if (kind === "audit") {
-      const changed = state.verification?.head !== data.verification.head || state.verification?.valid !== data.verification.valid;
+      const changed = state.verification?.head !== data.verification?.head
+        || state.verification?.valid !== data.verification?.valid
+        || state.entries.length !== (data.entries?.length || 0);
       state.verification = data.verification;
-      state.entries = data.entries.slice().reverse();
-      if (changed) state.blocked = "";
+      state.entries = (data.entries || []).slice().reverse();
+      if (changed) {
+        state.blocked = "";
+        state.review = null;
+      }
       if (visible && changed) ledger(true);
     } else {
       state[kind] = data;
-      if (visible && kind === "status") { session(); outbox(); firewall(); }
+      if (visible && kind === "status") {
+        session();
+        outbox();
+        firewall();
+      }
       if (visible && kind === "kpi") metrics();
     }
   }
-  function render() { session(); metrics(); actions(); outbox(); ledger(); }
+
+  function render() {
+    syncFilterInputs();
+    session();
+    metrics();
+    actions();
+    outbox();
+    ledger();
+  }
+
+  // Filter & inspection event bindings
+  document.querySelectorAll("[data-action-filter]").forEach(btn => {
+    btn.addEventListener("click", () => {
+      active.filters.actionKind = btn.dataset.actionFilter;
+      syncFilterInputs();
+      actions();
+    });
+  });
+
+  $("action-search").addEventListener("input", e => {
+    active.filters.actionQuery = e.target.value;
+    actions();
+  });
+
+  $("action-clear").addEventListener("click", () => {
+    active.filters.actionKind = "all";
+    active.filters.actionQuery = "";
+    syncFilterInputs();
+    actions();
+    announce("Workspace action filter cleared.");
+  });
+
+  $("outbox-search").addEventListener("input", e => {
+    active.filters.outboxQuery = e.target.value;
+    outbox();
+  });
+
+  $("outbox-clear").addEventListener("click", () => {
+    active.filters.outboxQuery = "";
+    syncFilterInputs();
+    outbox();
+    announce("Outbound prompt search cleared.");
+  });
+
+  document.querySelectorAll("[data-ledger-filter]").forEach(btn => {
+    btn.addEventListener("click", () => {
+      active.filters.ledgerKind = btn.dataset.ledgerFilter;
+      syncFilterInputs();
+      ledger();
+    });
+  });
+
+  $("ledger-search").addEventListener("input", e => {
+    active.filters.ledgerQuery = e.target.value;
+    ledger();
+  });
+
+  $("ledger-clear").addEventListener("click", () => {
+    active.filters.ledgerKind = "all";
+    active.filters.ledgerQuery = "";
+    syncFilterInputs();
+    ledger();
+    announce("Audit ledger filter cleared.");
+  });
+
+  $("ledger-toggle-all").addEventListener("click", () => {
+    const details = [...$("ledger").querySelectorAll("details.ledger-entry")];
+    if (!details.length) return;
+    const expand = !details.every(d => d.open);
+    for (const d of details) d.open = expand;
+    updateExpandAllButton();
+  });
+
+  $("ledger").addEventListener("toggle", () => {
+    updateExpandAllButton();
+  }, true);
+
+  $("inspect-latest").addEventListener("click", () => {
+    active.selectedEntryHash = null;
+    ledger();
+    announce("Returned firewall gate to latest decision.");
+  });
+
+  $("jump-last-block").addEventListener("click", () => {
+    if (!lastBlockHash) return;
+    active.selectedEntryHash = lastBlockHash;
+    ledger();
+    const row = [...$("ledger").querySelectorAll("details.ledger-entry")].find(d => d.dataset.hash === lastBlockHash);
+    if (row) {
+      row.open = true;
+      updateExpandAllButton();
+      if (typeof row.scrollIntoView === "function") row.scrollIntoView({ block: "nearest" });
+    }
+    announce("Inspecting last blocked decision in firewall gate.");
+  });
+
+  document.addEventListener("keydown", e => {
+    if (e.key !== "Escape") return;
+    const el = document.activeElement;
+    if (el && el.tagName === "INPUT" && el.value) {
+      el.value = "";
+      el.dispatchEvent(new Event("input"));
+      return;
+    }
+    if (active.selectedEntryHash) {
+      active.selectedEntryHash = null;
+      ledger();
+      announce("Returned firewall gate to latest decision.");
+    }
+  });
+
   render();
-  if (!offline) {
+
+  if (!offline && typeof EventSource !== "undefined") {
     const source = new EventSource("/events");
-    source.onopen = () => { live.connection = "SSE · Live"; live.tone = "ok"; if (live === active) session(); };
-    source.onerror = () => { live.connection = "SSE · Reconnecting"; live.tone = "bad"; if (live === active) session(); };
-    for (const kind of ["status","kpi","agent","audit"]) {
-      source.addEventListener(kind, event => update(live,kind,JSON.parse(event.data)));
+    source.onopen = () => {
+      live.connection = "SSE · Live";
+      live.tone = "ok";
+      if (live === active) session();
+    };
+    source.onerror = () => {
+      live.connection = "SSE · Reconnecting";
+      live.tone = "bad";
+      if (live === active) session();
+    };
+    for (const kind of ["status", "kpi", "agent", "audit"]) {
+      source.addEventListener(kind, event => {
+        try {
+          update(live, kind, JSON.parse(event.data));
+        } catch {
+          // Ignore malformed event payloads safely.
+        }
+      });
     }
   }
 
   // Replay is a separate in-memory session. Real events continue into the live buffer.
-  $("simulate").onclick = () => {
+  function startDemoReplay() {
     clearTimeout(timer);
-    if (active !== live) { active = live; render(); return; }
     const sim = fresh();
-    sim.status = { posture:"virtual-airgap",models:{local:"qwen3.5:4b",gate:"qwen3.5:4b"} };
+    sim.status = {
+      posture: "virtual-airgap",
+      profile: "laptop-standard",
+      models: { local: "qwen3.5:4b", gate: "qwen3.5:4b", oracle: "frontier-oracle (demo)" },
+    };
     sim.connection = "Replay · running";
     sim.tone = "demo";
-    sim.verification = {valid:true,entries:0};
+    sim.verification = { valid: true, entries: 0, head: "0".repeat(64) };
     active = sim;
-    render();
+
     const events = [];
     const prompt = "How can a streaming mean be updated without storing past samples?\n\nSynthetic example:\n[2, 4, 6] → 4";
-    const agent = event => update(sim,"agent",{at:new Date().toISOString(),event});
-    const stats = patch => update(sim,"kpi",{...sim.kpi,...patch});
-    const tool = name => { agent({kind:"local_tool",name}); stats({toolCalls:(sim.kpi.toolCalls || 0)+1,promptTokens:(sim.kpi.promptTokens || 0)+430}); };
-    const decision = (outcome,ip,pii,need) => ({kind:"decision",decision:{outcome,provider:"ollama-prob-gate",scores:{
-      contains_proprietary_ip:ip,contains_identifiable_entity_or_pii:pii,requires_frontier_reasoning:need
-    }}});
-    function record(event) {
-      const hash = Array.from(crypto.getRandomValues(new Uint8Array(32)),v => v.toString(16).padStart(2,"0")).join("");
-      events.push({sequence:events.length+1,timestamp:new Date().toISOString(),previousHash:events.at(-1)?.hash || "0".repeat(64),hash,event,simulated:true});
-      update(sim,"audit",{entries:events,verification:{valid:true,entries:events.length,head:hash}});
+    const agent = event => update(sim, "agent", { at: new Date().toISOString(), event });
+    const stats = patch => update(sim, "kpi", { ...sim.kpi, ...patch });
+    const tool = name => {
+      agent({ kind: "local_tool", name });
+      stats({
+        toolCalls: (sim.kpi.toolCalls || 0) + 1,
+        localCalls: (sim.kpi.localCalls || 0) + 1,
+        promptTokens: (sim.kpi.promptTokens || 0) + 430,
+        completionTokens: (sim.kpi.completionTokens || 0) + 95,
+      });
+    };
+    const decision = (outcome, ip, pii, need) => ({
+      kind: "decision",
+      decision: {
+        outcome,
+        provider: "ollama-prob-gate",
+        scores: {
+          contains_proprietary_ip: ip,
+          contains_identifiable_entity_or_pii: pii,
+          requires_frontier_reasoning: need,
+        },
+      },
+    });
+
+    function record(event, attemptId, hasReqHash = true) {
+      const hash = randomHex(32);
+      const entry = {
+        version: 1,
+        sequence: events.length + 1,
+        timestamp: new Date().toISOString(),
+        attemptId: attemptId || syntheticUuid(),
+        mode: "virtual-airgap",
+        requestHash: hasReqHash ? randomHex(32) : null,
+        previousHash: events.at(-1)?.hash || "0".repeat(64),
+        hash,
+        event,
+        simulated: true,
+      };
+      events.push(entry);
+      update(sim, "audit", {
+        entries: events,
+        verification: { valid: true, entries: events.length, head: hash },
+      });
     }
+
+    const attemptApproved = syntheticUuid();
     const steps = [
-      () => tool("list_files"), () => tool("read_file"),
-      () => { tool("ask_frontier_oracle"); agent({kind:"firewall_block",detail:"workspace_identifier"}); stats({leaksBlocked:1});
-        record({kind:"decision",decision:{outcome:"deterministic_block",result:{status:"block",findings:["workspace_identifier","file_path"]}}}); },
-      () => agent({kind:"retry",attempt:1}),
-      () => { tool("ask_frontier_oracle"); agent({kind:"firewall_block",detail:"IP risk"}); stats({leaksBlocked:2}); record(decision("risk_block",.87,.02,.94)); },
-      () => agent({kind:"retry",attempt:2}),
-      () => { tool("ask_frontier_oracle"); record(decision("human_approved",.01,.02,.91)); agent({kind:"firewall_pass"}); },
-      () => { agent({kind:"oracle"}); agent({kind:"outbound",text:prompt,status:200}); stats({egressBytes:bytes(prompt),egressTokens:Math.ceil(bytes(prompt)/4)}); record({kind:"delivery",status:"succeeded"}); },
-      () => { tool("edit_file"); agent({kind:"local_final"}); sim.connection = "Replay · complete"; session(); }
+      () => tool("list_files"),
+      () => tool("read_file"),
+      () => {
+        tool("ask_frontier_oracle");
+        agent({ kind: "firewall_block", detail: "workspace_identifier" });
+        stats({ leaksBlocked: 1, firewallBlocks: 1 });
+        record({
+          kind: "decision",
+          decision: { outcome: "deterministic_block", result: { status: "block", findings: ["workspace_identifier", "file_path"] } },
+        }, null, false);
+      },
+      () => {
+        agent({ kind: "retry", attempt: 1 });
+        stats({ rewrites: 1 });
+      },
+      () => {
+        tool("ask_frontier_oracle");
+        agent({ kind: "firewall_block", detail: "IP risk" });
+        stats({ leaksBlocked: 2, firewallBlocks: 2 });
+        record(decision("risk_block", 0.87, 0.02, 0.94));
+      },
+      () => {
+        agent({ kind: "retry", attempt: 2 });
+        stats({ rewrites: 2 });
+      },
+      () => {
+        tool("ask_frontier_oracle");
+        agent({
+          kind: "review",
+          scores: {
+            contains_proprietary_ip: 0.01,
+            contains_identifiable_entity_or_pii: 0.02,
+            requires_frontier_reasoning: 0.91,
+          },
+        });
+      },
+      () => {
+        record(decision("human_approved", 0.01, 0.02, 0.91), attemptApproved);
+        agent({ kind: "ledger", sequence: events.length });
+        agent({ kind: "firewall_pass" });
+        stats({ firewallPasses: 1 });
+      },
+      () => {
+        agent({ kind: "oracle" });
+        agent({ kind: "outbound", text: prompt, status: 200 });
+        stats({
+          oracleCalls: 1,
+          egressBytes: bytes(prompt),
+          egressTokens: Math.ceil(bytes(prompt) / 4),
+        });
+        record({ kind: "delivery", status: "succeeded" }, attemptApproved);
+      },
+      () => {
+        tool("edit_file");
+        agent({ kind: "local_final" });
+        sim.connection = "Replay · complete";
+        session();
+        announce("Demo replay complete.");
+      },
     ];
+
+    sim.replayTotal = steps.length;
+    sim.replayStep = 0;
+    render();
+    announce("Demo replay started.");
+
     function tick() {
       if (active !== sim) return;
+      sim.replayStep += 1;
       steps.shift()();
-      if (steps.length) timer = setTimeout(tick,850);
+      session();
+      if (steps.length) timer = setTimeout(tick, 750);
     }
     tick();
-  };
+  }
+
+  $("simulate").addEventListener("click", () => {
+    clearTimeout(timer);
+    if (active !== live) {
+      active = live;
+      render();
+      announce("Exited demo replay and returned to live session.");
+      return;
+    }
+    startDemoReplay();
+  });
+
+  $("restart-demo").addEventListener("click", () => {
+    if (active !== live) startDemoReplay();
+  });
 </script>
 </body>
 </html>
