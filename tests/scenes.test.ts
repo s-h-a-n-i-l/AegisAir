@@ -1,24 +1,45 @@
 import { expect, it } from "vitest";
-import { localScenes } from "../src/dashboard/scenes.js";
+import { decodeScene, localScenes, Scene } from "../src/dashboard/scenes.js";
 import { startDashboard } from "../src/dashboard/server.js";
 import { emptyStats } from "../src/agent/events.js";
 import { tempDir } from "./helpers.js";
 
-const spec = {
-  layout: "console",
-  palette: "cherry",
-  type: "news",
-  image: "portal",
-  control: "keys",
-  ornament: "seal",
+const wire = {
   brand: "Nocturne",
   title: "Dream delivery",
   intro: "Select a night.",
-  items: [
-    { label: "Tuesday", result: "A letter arrives." },
-    { label: "Friday", result: "The moon stays up." },
-  ],
-} as const;
+  colors: "#444444 #ffffff #f8755c",
+  font: "sans",
+  tree: "RSP 11 12 13 2 141 142",
+  widgets: ["meter 15", "knob 22"],
+  surfaces: ["skin #f8755c satin y 03862 3 123 821 449 123 700"],
+  states: {
+    A: { next: "C", effect: "bloom", action: "Dream", alternate: "Awake", message: "Pick a night." },
+    B: { next: "A", effect: "split", action: "Reset", message: "The sun rises." },
+    C: { next: "B", effect: "twirl", action: "Wake", message: "Your parcel arrived." },
+  },
+};
+const spec = decodeScene(wire);
+
+it("preserves model geometry, animation, nested component addresses and edges", () => {
+  expect(spec.tree.story).toBe("141");
+  expect(spec.tree.widgets[1]).toEqual({ kind: "knob", at: "22" });
+  expect(spec.states.A).toMatchObject({ next: "C", effect: "bloom", action: "Dream" });
+  expect(spec.surfaces[0]).toMatchObject({ points: "123 821 449 123 700", motion: "03862" });
+  expect(() =>
+    decodeScene({ ...wire, states: { ...wire.states, A: { ...wire.states.A, next: "A" } } }),
+  ).toThrow();
+  expect(() => decodeScene({ ...wire, tree: "RSP 11 12 13 2 141 142 script" })).toThrow();
+  expect(() =>
+    decodeScene({ ...wire, surfaces: ["skin #f8755c satin y 03862 3 000 000 000 000 000"] }),
+  ).toThrow();
+  expect(() => decodeScene({ ...wire, colors: "url(https://example.org)" })).toThrow();
+});
+it("bundles only valid local scenes", async () => {
+  const { reserve } = await import("../src/dashboard/public/reserve.js");
+  expect(reserve.length).toBeGreaterThan(0);
+  for (const item of reserve) expect(Scene.parse(item)).toEqual(item);
+});
 
 it("only accepts bounded scene data from a tool-free local request", async () => {
   const generate = (data: object) =>
@@ -30,10 +51,10 @@ it("only accepts bounded scene data from a tool-free local request", async () =>
       expect(body.messages[0].content).toContain("Study 37");
       return { status: 200, body: JSON.stringify({ message: { content: JSON.stringify(data) } }) };
     })(37, new AbortController().signal);
-  await expect(generate(spec)).resolves.toEqual(spec);
-  await expect(generate({ ...spec, items: [] })).rejects.toThrow();
-  await expect(generate({ ...spec, code: "arbitrary" })).rejects.toThrow();
-  await expect(generate({ ...spec, layout: "invalid" })).rejects.toThrow();
+  await expect(generate(wire)).resolves.toEqual(spec);
+  await expect(generate({ ...wire, surfaces: [] })).rejects.toThrow();
+  await expect(generate({ ...wire, code: "arbitrary" })).rejects.toThrow();
+  await expect(generate({ ...wire, layout: "invalid" })).rejects.toThrow();
 });
 
 it("serves local assets and limits generation to one same-origin request at a time", async () => {
@@ -61,7 +82,7 @@ it("serves local assets and limits generation to one same-origin request at a ti
   const post = (id: string, from = origin) =>
     fetch(origin + "/api/scene/" + id, {
       method: "POST",
-      headers: { origin: from, "X-Aegis-Site": "1" },
+      headers: { origin: from, "X-Aegis-Site": "2" },
     });
   try {
     expect(await (await fetch(origin)).text()).toContain("gallery.js");

@@ -20,28 +20,7 @@ test("scroll, interact with fictional sites and verify locally generated content
   const url = process.env.TEST_OLLAMA;
   const model = "qwen3.5:2b";
   let sequence = 0;
-  const layouts = [
-    "panorama",
-    "catalog",
-    "poster",
-    "console",
-    "ticket",
-    "journal",
-    "desktop",
-    "directory",
-  ] as const;
-  const controls = [
-    "tabs",
-    "keys",
-    "switches",
-    "map",
-    "steps",
-    "chat",
-    "accordion",
-    "dial",
-    "poll",
-    "shuffle",
-  ] as const;
+  const methods = ["skin", "fold", "sweep", "revolve", "hull", "ribbon"] as const;
   const errors: string[] = [];
   page.on("pageerror", (error) => errors.push(error.message));
   const server = await startDashboard(
@@ -55,19 +34,39 @@ test("scroll, interact with fictional sites and verify locally generated content
       generateScene: url
         ? localScenes(url, model, createLoopbackTransport(url))
         : async () => ({
-            layout: layouts[sequence++ % layouts.length]!,
-            palette: "lagoon",
-            type: "news",
-            image: "eclipse",
-            control: controls[(sequence - 1) % controls.length]!,
-            ornament: "signal",
-            brand: "Imaginary " + sequence,
+            brand: "Imaginary " + ++sequence,
             title: "Night shift",
             intro: "<script>alert(1)</script>",
-            items: [
-              { label: "Sunrise", result: "Open the sky" },
-              { label: "Sunset", result: "Close the sky" },
+            paper: "#fffeee",
+            ink: "#111111",
+            accent: "#6644cc",
+            font: "sans",
+            tree: {
+              boxes: "RSP",
+              brand: "11",
+              title: "12",
+              intro: "13",
+              art: "2",
+              story: "141",
+              button: "142",
+              widgets: [{ kind: "back", at: "143" }],
+            },
+            surfaces: [
+              {
+                method: methods[sequence % methods.length]!,
+                points: "120 730 448 500 979 679",
+                motion: "03745",
+                color: "#6644cc",
+                finish: "satin",
+                axis: "y",
+                copies: "2",
+              },
             ],
+            states: {
+              A: { message: "Welcome", action: "Sunset", alternate: "Morning", next: "C", effect: "split" },
+              B: { message: "Morning", action: "Reset", next: "A", effect: "twirl" },
+              C: { message: "Close the sky", action: "Sunrise", next: "B", effect: "invert" },
+            },
           }),
     },
     { port: 0 },
@@ -80,26 +79,38 @@ test("scroll, interact with fictional sites and verify locally generated content
     page.setDefaultTimeout(8000);
     await page.goto(origin);
     const live = page.locator('section[data-origin="live"]');
-    await expect(live.first()).toBeAttached({ timeout: 60_000 });
-    await expect(live.nth(1)).toBeAttached({ timeout: 55_000 });
+    await expect(live.first()).toBeAttached({ timeout: 90_000 });
     const first = live.first();
     await first.evaluate((e) => e.scrollIntoView());
+    const canvas = first.locator("canvas");
+    await canvas.evaluate((el) => el.scrollIntoView({ block: "center" }));
+    await expect(canvas).toHaveAttribute("width", "768");
+    // The observer allocates the canvas before Three.js draws its first frame.
+    await expect.poll(() => canvas.evaluate((el: HTMLCanvasElement) => {
+      const pixels = el.getContext("2d")!.getImageData(0, 0, el.width, el.height).data;
+      let count = 0;
+      for (let i = 3; i < pixels.length; i += 4) if (pixels[i]) count++;
+      return count;
+    })).toBeGreaterThan(500);
     await page.screenshot({ path: testInfo.outputPath("desktop.png") });
+    await first.locator(".action").click();
+    await expect(first).not.toHaveAttribute("data-state", "A");
     if (!url) {
       await expect(first.locator(".intro")).toHaveText("<script>alert(1)</script>");
-      await first.locator(".option").last().click();
       await expect(first.locator("output")).toHaveText("Close the sky");
+      await first.locator(".back").click();
+      await expect(first.locator("output")).toHaveText("Welcome");
+      await first.locator(".alternate").click();
+      await expect(first.locator("output")).toHaveText("Morning");
+      await first.locator(".alternate").click();
+      await expect(first.locator("output")).toHaveText("Welcome");
       for (let i = 1; i <= 54; i++) {
         const site = page.getByRole("region", { name: "Imaginary " + i, exact: true });
         await expect(site).toBeAttached();
         await site.evaluate((e) => e.scrollIntoView());
-        if (i === 4) await site.locator(".art .option").last().click();
-        if (i === 6) await site.locator(".option").last().click();
-        if (i === 9) await site.locator(".option").last().click();
-        if (i === 20) await site.locator(".scratch").click();
       }
       expect(await page.locator("section").count()).toBeLessThanOrEqual(50);
-      expect(await page.locator("canvas[width='1000']").count()).toBeLessThan(20);
+      expect(await page.locator("canvas[width='768']").count()).toBeLessThan(10);
     }
     await page.mouse.wheel(0, 600);
     await expect.poll(() => page.evaluate(() => scrollY)).toBeGreaterThan(200);

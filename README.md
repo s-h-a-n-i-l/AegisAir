@@ -16,13 +16,17 @@ Setup downloads the selected model if missing, then checks local chat and tool c
 
 ## Explore Dream web
 
-With `--ui`, open [Dream web](http://127.0.0.1:4310) and scroll normally. Each section is a fictional interactive website. Try changing a law, shuffling a memory or tuning a station. Open the floating AegisAir menu to pause motion, jump ahead, start a new universe or visit the [real session inspector](http://127.0.0.1:4310/inspector).
+With `--ui`, open [Dream web](http://127.0.0.1:4310) and scroll normally. Every fictional site has a branching story. Try both opening choices, drag the object or use the left and right arrows while it has focus. The floating AegisAir menu can pause motion, jump ahead, start over or open the [real session inspector](http://127.0.0.1:4310/inspector).
 
-Qwen writes each site's name, copy, choices and outcomes. It composes layouts, controls, typography, colors, art and ornaments from a changing set of allowed components. The browser draws original graphics with Canvas and Three.js. All choices stay in the browser. Fictional results can be nonsensical. They never run commands, take payments, collect credentials or change the agent's behavior.
+The local model describes each site in a bounded language. The server validates the description before it reaches the page.
 
-The browser loads an initial viewport from 23 previously generated Qwen sites, then requests live sites one at a time up to five screens ahead. It uses unused reserve sites during fast scrolling. If you outrun both, the page waits for the model and retries automatically. The menu reports the live and reserve counts. Up to 50 recent sections remain available for backscroll. Offscreen canvases release their pixel buffers.
+- **Objects.** Qwen supplies three-dimensional control points, materials, colors, symmetry axes, copy counts and five rotation keyframes per surface. Three.js triangulates the coordinates, interpolates the animation and renders the result. A site can combine up to three surfaces using folds, hulls, skins, ribbons, sweeps and revolved profiles.
+- **Layout.** Each component has a path up to four digits deep. Shared prefixes create nested groups. For example, 21 and 22 are siblings in group 2. Qwen specifies container types in traversal order, typography, colors and optional controls. The browser adjusts contrast, wrapping and small-screen sizing.
+- **Actions.** Qwen writes three states with messages, button labels, transition targets and visual effects. The opening state has two branches. You can restart from either outcome. No generated code, HTML, remote images or real transactions run.
 
-The generation endpoint takes only a numeric request ID. Each inference uses a fictional prompt with no tools, chat history, workspace or Oracle access. Generated text is rendered as text, never HTML or script. The gallery shares the coding model and can increase latency. Open the inspector directly to skip generation.
+The browser loads a reserve of on-device generations while the model works. Some reserve copy was edited for clarity. It requests one new site at a time while visible, appends up to five screens ahead and stores up to ten further unseen sites in local browser storage for the next visit. The menu reports live, cached and queued counts. If you scroll faster than generation after exhausting the reserve, the page waits and retries. Only 50 sections remain available for backscroll. Offscreen meshes are disposed and reconstructed from the same coordinates when revisited.
+
+The endpoint takes a numeric request ID and builds a fictional prompt without tools, conversation, workspace or Oracle access. The inspector and site generator share the local coding model. Open the inspector directly to skip site generation.
 
 For browser tests run `pnpm exec playwright install chromium` and `pnpm test:ui`. To use installed Chrome and a running local model, run `CHROME_CHANNEL=chrome TEST_OLLAMA=http://127.0.0.1:11434 pnpm test:ui` with `qwen3.5:2b` installed.
 

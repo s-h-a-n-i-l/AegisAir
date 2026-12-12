@@ -1,25 +1,10 @@
-import { paint } from "/art.js";
+import { watch, release, pauseArt, redraw } from "/art.js";
 import { reserve } from "/reserve.js";
-
-const palettes = {
-  apricot: ["#ffbc87", "#362316", "#e83a18", "#fff3c8"],
-  midnight: ["#101627", "#ecf1ff", "#95abff", "#603eff"],
-  ultraviolet: ["#3b14c4", "#fff6ff", "#f9fa70", "#ec60ff"],
-  lagoon: ["#0a403d", "#e4ffef", "#80ffbd", "#2f94a1"],
-  lichen: ["#e3e5cc", "#243a28", "#70883a", "#ffc674"],
-  cherry: ["#a81227", "#fff1d1", "#ffb099", "#ec5019"],
-  porcelain: ["#f7f2e6", "#171719", "#c84b25", "#79acde"],
-  marine: ["#c8e6fa", "#052863", "#1457d2", "#f9fcff"],
-  orchid: ["#f6cef1", "#451936", "#aa2477", "#ed6b41"],
-  carbon: ["#16191a", "#e7eadf", "#d1ff4c", "#808486"],
-  lemon: ["#f9ed56", "#1a1b10", "#bc3119", "#fa995e"],
-  dusk: ["#39283e", "#ffefde", "#ffc255", "#d65387"],
-};
 const $ = (q) => document.querySelector(q);
 const main = $("main"),
   edge = $("#edge");
 const random = () => crypto.getRandomValues(new Uint32Array(1))[0];
-const choice = (list) => list[random() % list.length];
+
 const make = (tag, cls, text) => {
   const node = document.createElement(tag);
   node.className = cls;
@@ -29,6 +14,7 @@ const make = (tag, cls, text) => {
 const reduced = matchMedia("(prefers-reduced-motion: reduce)");
 let paused = reduced.matches;
 function motion() {
+  pauseArt(paused);
   document.body.classList.toggle("still", paused);
   $("#motion").textContent = paused ? "Enable motion" : "Pause motion";
 }
@@ -59,339 +45,307 @@ $("#next").onclick = () => {
   (next ?? edge).scrollIntoView({ behavior: paused ? "instant" : "smooth" });
 };
 
-// Each layout has its own reading order. Qwen supplies semantic content and
-// selects the layout, control, typography, palette, illustration and ornament.
-const structures = {
-  panorama: ["art", "brand", "copy", "controls", "ornament"],
-  journal: ["brand", "ornament", "copy", "art", "controls"],
-  ticket: ["brand", "copy", "controls", "art", "ornament"],
-  desktop: ["brand", "art", "copy", "controls", "ornament"],
-  poster: ["copy", "art", "brand", "ornament", "controls"],
-  directory: ["brand", "ornament", "copy", "controls", "art"],
-  console: ["brand", "ornament", "art", "controls", "copy"],
-  catalog: ["brand", "copy", "ornament", "controls"],
-};
-function ornament(spec, seed) {
-  const node = make("div", "ornament " + spec.ornament);
-  node.setAttribute("aria-hidden", "true");
-  const digits = String(seed).padStart(10, "0");
-  if (spec.ornament === "barcode") node.append(make("div", "bars"), digits);
-  if (spec.ornament === "coordinates")
-    node.textContent =
-      (seed % 90) +
-      "° " +
-      digits.slice(1, 3) +
-      "′ N   /   " +
-      (seed % 180) +
-      "° " +
-      digits.slice(5, 7) +
-      "′ W";
-  if (spec.ornament === "seal") node.textContent = "✺";
-  if (spec.ornament === "clock")
-    node.textContent =
-      String(seed % 24).padStart(2, "0") +
-      ":" +
-      String(Number(digits.slice(3, 5)) % 60).padStart(2, "0") +
-      "   ◷";
-  if (spec.ornament === "signal")
-    for (let i = 0; i < 34; i++) {
-      const bar = make("i", "");
-      bar.style.height = 5 + (random() % 26) + "px";
-      bar.style.animationDelay = -i * 0.07 + "s";
-      node.append(bar);
+// A path is an address, not a layout ID. Equal prefixes become containers.
+// Preserve colliding leaves in source order rather than dropping content.
+function compose(tree, leaf) {
+  const root = { children: new Map(), nodes: [] };
+  const insert = (at, name) => {
+    let node = root;
+    for (const digit of at) {
+      if (!node.children.has(digit)) node.children.set(digit, { children: new Map(), nodes: [] });
+      node = node.children.get(digit);
     }
-  if (spec.ornament === "ticker")
-    node.append(make("span", "", (spec.items.map((item) => item.label).join("  ✳  ") + "  ✳  ").repeat(5)));
-  return node;
+    node.nodes.push(name);
+  };
+  for (const name of ["brand", "title", "intro", "art", "story", "button"]) insert(tree[name], name);
+  const used = new Set();
+  for (const { kind, at } of tree.widgets) {
+    if (!used.has(kind)) insert(at, kind);
+    used.add(kind);
+  }
+  let index = 0;
+  function visit(node, depth) {
+    const children = [...node.children.keys()].sort();
+    if (!depth || node.nodes.length + children.length > 1) {
+      const type = tree.boxes[index++ % tree.boxes.length];
+      const group = make("div", "box " + type);
+      for (const name of node.nodes) group.append(leaf(name));
+      for (const key of children) group.append(visit(node.children.get(key), depth + 1));
+      return group;
+    }
+    return children.length ? visit(node.children.get(children[0]), depth + 1) : leaf(node.nodes[0]);
+  }
+  return visit(root, 0);
 }
 
-// Discard pixel buffers outside the viewport. Small page metadata survives
-// for backscroll, including the visitor's selections.
-const images = new WeakMap();
-const visible = new Set();
-const observer = new IntersectionObserver(
-  (entries) => {
-    for (const { target, isIntersecting } of entries) {
-      if (isIntersecting) {
-        visible.add(target);
-        const { kind, seed, colors } = images.get(target);
-        paint(target, kind, seed, colors);
-      } else {
-        visible.delete(target);
-        target.width = target.height = 1;
-      }
-    }
-    animate();
-  },
-  { rootMargin: "400px 0px" },
-);
-function art(spec, seed) {
-  const wrapper = make("div", "art");
-  const canvas = make("canvas", "visual");
-  canvas.setAttribute("aria-hidden", "true");
-  images.set(canvas, { kind: spec.image, seed, colors: palettes[spec.palette] });
-  wrapper.append(canvas);
-  observer.observe(canvas);
-  return wrapper;
+function luminance(hex) {
+  const values = hex
+    .slice(1)
+    .match(/../g)
+    .map((pair) => parseInt(pair, 16) / 255);
+  return values.reduce(
+    (sum, x, i) =>
+      sum + [0.2126, 0.7152, 0.0722][i] * (x <= 0.04045 ? x / 12.92 : ((x + 0.055) / 1.055) ** 2.4),
+    0,
+  );
 }
-let scheduled = false;
-function animate() {
-  if (scheduled) return;
-  scheduled = true;
-  requestAnimationFrame(() => {
-    scheduled = false;
-    for (const canvas of visible) {
-      const rect = canvas.parentElement.getBoundingClientRect();
-      const travel = paused
-        ? 0
-        : Math.max(-1, Math.min(1, (rect.top + rect.height / 2 - innerHeight / 2) / innerHeight));
-      canvas.style.setProperty("--shift", travel.toFixed(3));
-    }
-  });
+function readable(bg, fg) {
+  const a = luminance(bg),
+    b = luminance(fg);
+  if ((Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05) >= 4.5) return fg;
+  return a > 0.179 ? "#101010" : "#ffffff";
 }
-addEventListener("resize", animate);
-addEventListener("scroll", animate, { passive: true });
 
-function controls(spec, seed, section, hero) {
-  const ui = make("div", "controls " + spec.control);
-  const options = make("div", "options");
-  const output = make("output", "result");
-  output.setAttribute("aria-live", "polite");
-  const items = spec.items;
-  const messages = make("div", "messages");
-  messages.setAttribute("aria-live", "polite");
-  const votes = items.map(() => 0);
-  const switches = new Set();
-  const readout = make("div", "readout");
-  const action = make("button", "draw", "✳  Shuffle");
-  const scratch = make("button", "scratch", "Reveal");
-  const mode = spec.layout === "catalog" ? "catalog" : spec.control;
-  if (mode === "dial" || mode === "steps") ui.append(readout);
-  let selected = -1;
-  const catalog = spec.layout === "catalog";
-  const buttons = items.map(({ label }, i) => {
-    const button = make("button", "option");
-    if (catalog) {
-      const panel = art(spec, seed + i * 71331);
-      panel.style.setProperty("--tone", String(i * 63));
-      button.append(panel);
-    }
-    if (mode === "map") {
-      button.style.left = 18 + (i % 3) * 28 + "%";
-      button.style.top = 20 + (i % 2) * 55 + Math.floor(i / 2) * 4 + "%";
-    }
-    const line = make("span", "line");
-    line.append(
-      make("span", "num", "0" + (i + 1)),
-      make("span", "label", label),
-      make("span", "symbol", "↗"),
-    );
-    button.append(line);
-    button.onclick = () => choose(i);
-    options.append(button);
-    return button;
-  });
-  const range = make("input", "dial-input");
-  range.type = "range";
-  range.min = "0";
-  range.max = String(items.length - 1);
-  range.step = "1";
-  range.value = "0";
-  range.setAttribute("aria-label", spec.title);
-  range.oninput = () => choose(Number(range.value));
-  function choose(i) {
-    const clicked = selected >= 0;
-    selected = i;
-    if (mode === "chat") {
-      if (clicked) messages.append(make("p", "sent", items[i].label));
-      messages.append(make("p", "received", items[i].result));
-      while (messages.children.length > 5) messages.firstChild.remove();
-      messages.scrollTop = messages.scrollHeight;
-    }
-    if (mode === "poll" && clicked) votes[i]++;
-    range.value = String(i);
-    range.setAttribute("aria-valuetext", items[i].label);
-    section.style.setProperty("--turn", String(i));
-    const result = items[i].result;
-    if (mode === "switches") {
-      if (switches.has(i)) switches.delete(i);
-      else switches.add(i);
-    }
-    if (mode === "steps" || mode === "dial") {
-      readout.textContent = i + 1 + " / " + items.length + "   ·   " + items[i].label;
-    }
-    if (mode === "shuffle") {
-      scratch.textContent = "✦  " + items[i].label + "  ·  Reveal";
-      output.hidden = true;
-      scratch.hidden = false;
-    }
-    buttons.forEach((b, j) => {
-      const on = mode === "switches" ? switches.has(j) : i === j;
-      b.setAttribute("aria-pressed", String(on));
-      if (mode === "poll") {
-        const total = votes.reduce((a, b) => a + b, 0);
-        b.style.setProperty("--votes", (total ? (votes[j] / total) * 100 : 0) + "%");
-        b.querySelector(".num").textContent = votes[j] + " ×";
-      }
-      b.querySelector(".symbol").textContent =
-        spec.control === "switches"
-          ? on
-            ? "●"
-            : "○"
-          : spec.control === "accordion"
-            ? i === j
-              ? "−"
-              : "+"
-            : i === j
-              ? "✓"
-              : "↗";
-    });
-    output.textContent =
-      mode === "switches" ? [...switches].map((k) => items[k].result).join("  /  ") : result;
-    if (mode === "accordion") buttons[i].after(output);
-    if (!paused)
-      output.animate(
+function render(site, source) {
+  const section = make("section", site.font);
+  section.dataset.origin = source;
+  section.setAttribute("aria-label", site.brand);
+  const model = { surfaces: site.surfaces, angle: 0, current: site.states.A };
+  const canvas = make("canvas", "object");
+  canvas.setAttribute("aria-label", site.title + " · drag to rotate");
+  canvas.tabIndex = 0;
+  canvas.onpointerdown = (e) => canvas.setPointerCapture(e.pointerId);
+  canvas.onpointermove = (e) => {
+    if (!canvas.hasPointerCapture(e.pointerId)) return;
+    model.angle += e.movementX * 0.015;
+    redraw();
+  };
+  canvas.onkeydown = (e) => {
+    if (!["ArrowLeft", "ArrowRight"].includes(e.key)) return;
+    e.preventDefault();
+    model.angle += e.key === "ArrowRight" ? 0.25 : -0.25;
+    redraw();
+  };
+  const story = make("output", "story");
+  const button = make("button", "action");
+  const alternate = make("button", "alternate");
+  const label = (text) => text.replaceAll("_", " ");
+  const other =
+    site.states.A.alternate === site.states.A.action ? "Take another path" : label(site.states.A.alternate);
+  const actions = make("div", "actions");
+  actions.append(button, alternate);
+  const back = make("button", "back", "↶ Undo");
+  const meter = make("progress", "meter");
+  meter.max = 3;
+  meter.setAttribute("aria-label", "States visited");
+  const history = make("ol", "history");
+  const dial = make("input", "knob");
+  dial.type = "range";
+  dial.min = "-180";
+  dial.max = "180";
+  dial.value = "0";
+  dial.setAttribute("aria-label", "Rotate object");
+  dial.oninput = () => {
+    model.angle = (Number(dial.value) * Math.PI) / 180;
+    redraw();
+  };
+  const stamp = make("span", "stamp", site.brand.slice(0, 2).toUpperCase());
+  const stack = [];
+  const visited = new Set();
+  function enter(key) {
+    model.current = site.states[key];
+    section.dataset.state = key;
+    const { effect, message, action } = model.current;
+    const [paper, color] = effect === "invert" ? [site.ink, site.paper] : [site.paper, site.ink];
+    section.style.setProperty("--paper", paper);
+    section.style.setProperty("--ink", readable(paper, color));
+    section.style.setProperty("--accent", site.accent);
+    section.style.setProperty("--on-accent", readable(site.accent, color));
+    story.textContent = message;
+    button.textContent = label(action);
+    alternate.textContent = key === "A" ? other : "↺ Restart";
+    visited.add(key);
+    meter.value = visited.size;
+    back.disabled = !stack.length;
+    history.replaceChildren(...stack.slice(-3).map((k) => make("li", "", site.states[k].action)));
+    if (!paused && stack.length)
+      story.animate(
         [
           { opacity: 0, transform: "translateY(6px)" },
           { opacity: 1, transform: "none" },
         ],
-        { duration: 250 },
+        { duration: 330 },
       );
-    if (!catalog && mode !== "map") {
-      const canvas = hero.firstChild;
-      const data = images.get(canvas);
-      data.seed = seed + i * 33461;
-      if (visible.has(canvas)) paint(canvas, data.kind, data.seed, data.colors);
+    redraw();
+  }
+  alternate.onclick = () => {
+    if (section.dataset.state !== "A") {
+      stack.length = 0;
+      visited.clear();
+      enter("A");
+      return;
     }
-  }
-  if (mode === "dial") {
-    ui.append(range);
-    const scale = make("div", "scale");
-    scale.setAttribute("aria-hidden", "true");
-    ui.append(scale);
-  }
-  if (mode === "steps") {
-    const bar = make("div", "actions");
-    for (const direction of [-1, 1]) {
-      const btn = make("button", "step", direction < 0 ? "←" : "→");
-      btn.setAttribute("aria-label", direction < 0 ? "Previous choice" : "Next choice");
-      btn.onclick = () => choose((selected + direction + items.length) % items.length);
-      bar.append(btn);
-    }
-    ui.append(bar);
-  }
-  if (mode === "shuffle") {
-    action.onclick = () => choose((selected + 1 + (random() % (items.length - 1))) % items.length);
-    scratch.onclick = () => {
-      scratch.hidden = true;
-      output.hidden = false;
-      action.focus();
-    };
-    ui.append(action, scratch);
-  }
-  if (mode === "chat") ui.append(messages);
-  if (mode === "map") hero.append(options);
-  else if (!["steps", "shuffle", "dial"].includes(mode)) ui.append(options);
-  if (mode !== "chat") ui.append(output);
-  choose(0);
-  return ui;
-}
-function render(spec, source) {
-  const seed = random();
-  const section = make("section", spec.layout + " " + spec.type);
-  if (spec.control === "map" && spec.layout !== "catalog") section.classList.add("map-site");
-  section.dataset.origin = source;
-  section.dataset.layout = spec.layout;
-  section.setAttribute("aria-label", spec.brand);
-  const colors = palettes[spec.palette];
-  ["--paper", "--ink", "--accent", "--alt"].forEach((key, i) => section.style.setProperty(key, colors[i]));
-  const brand = make("div", "brand");
-  brand.append(make("span", "mark", choice(["✳", "◈", "✤", "✷", "◉", "◐", "⁂", "✽"])), spec.brand);
-  const copy = make("div", "copy");
-  const title = make("h2", spec.title.length > 23 ? "long" : "", spec.title);
-  copy.append(title, make("p", "intro", spec.intro));
-  const hero = spec.layout === "catalog" ? null : art(spec, seed);
-  const nodes = {
-    brand,
-    copy,
-    art: hero,
-    ornament: ornament(spec, seed),
-    controls: controls(spec, seed, section, hero),
+    stack.push("A");
+    enter(model.current.next === "B" ? "C" : "B");
   };
-  for (const key of structures[spec.layout]) section.append(nodes[key]);
+  button.onclick = () => {
+    stack.push(section.dataset.state);
+    if (stack.length > 24) stack.shift();
+    enter(model.current.next);
+  };
+  back.onclick = () => enter(stack.pop() ?? "A");
+  function leaf(kind) {
+    switch (kind) {
+      case "brand":
+        return make("header", "brand", site.brand);
+      case "title": {
+        const heading = make("div", "heading");
+        const title = make("h2", site.title.length > 25 ? "long" : "", site.title);
+        const longest = Math.max(...site.title.split(/\s+/).map((word) => word.length));
+        title.style.setProperty("--fit", Math.min(15, 145 / longest) + "cqw");
+        heading.append(title);
+        return heading;
+      }
+      case "intro":
+        return make("p", "intro", site.intro);
+      case "art": {
+        const figure = make("figure", "art");
+        figure.append(canvas);
+        return figure;
+      }
+      case "story":
+        return story;
+      case "button":
+        return actions;
+      case "knob":
+        return dial;
+      case "back":
+        return back;
+      case "meter":
+        return meter;
+      case "history":
+        return history;
+      case "stamp":
+        return stamp;
+      case "rule":
+        return make("hr", "rule");
+      case "clock":
+        return make("time", "clock", new Date().toLocaleTimeString());
+      case "badge":
+        return make("span", "badge", site.brand);
+      case "ticker": {
+        const ticker = make("div", "ticker");
+        ticker.append(make("span", "", (site.title + "   ✦   ").repeat(8)));
+        return ticker;
+      }
+    }
+  }
+  section.append(compose(site.tree, leaf));
+  enter("A");
   main.append(section);
+  watch(canvas, model);
   while (main.children.length > 50) {
     const first = main.firstElementChild;
-    if (first.getBoundingClientRect().bottom >= 0) break;
-    {
-      const height = first.getBoundingClientRect().height;
-      first.querySelectorAll("canvas").forEach((c) => {
-        observer.unobserve(c);
-        visible.delete(c);
-      });
-      first.remove();
-      scrollBy(0, -height);
-    }
+    const { bottom, height } = first.getBoundingClientRect();
+    if (bottom >= 0) break;
+    release(first.querySelector("canvas"));
+    first.remove();
+    scrollBy(0, -height);
   }
 }
 
+// Keep unconsumed designs through refreshes. Access is optional in private mode.
+// Never cache prompts, clicks or any workspace information.
+const key = "dream-web:unseen-v3";
+let saved = [];
+try {
+  saved = JSON.parse(localStorage.getItem(key) ?? "[]");
+} catch {}
+// Bound work even when storage was modified outside this page.
+function cacheable(entry) {
+  const site = entry?.site;
+  if (!site || JSON.stringify(site).length > 6000) return false;
+  if (![site.paper, site.ink, site.accent].every((value) => /^#[a-f0-9]{6}$/i.test(value))) return false;
+  const tree = site.tree;
+  if (!tree || !Array.isArray(tree.widgets) || tree.widgets.length > 4) return false;
+  if (
+    ![
+      tree.intro,
+      tree.story,
+      tree.art,
+      tree.title,
+      tree.brand,
+      tree.button,
+      ...tree.widgets.map((w) => w?.at),
+    ].every((path) => typeof path === "string" && /^[1-5]{1,4}$/.test(path))
+  )
+    return false;
+  return (
+    Array.isArray(site.surfaces) &&
+    site.surfaces.length <= 3 &&
+    site.surfaces.every(
+      (part) =>
+        typeof part?.points === "string" &&
+        /^[0-9]{3}( [0-9]{3}){4,11}$/.test(part.points) &&
+        /^[12358]$/.test(part.copies),
+    )
+  );
+}
+const pendingSites = Array.isArray(saved) ? saved.slice(0, 10).filter(cacheable) : [];
+function persist() {
+  try {
+    localStorage.setItem(key, JSON.stringify(pendingSites));
+  } catch {}
+}
 const pool = [...reserve];
-const recent = [];
 let live = 0,
   buffered = 0,
   pending = false,
   retryAt = 0;
-function append(site, source) {
-  render(site, source);
-  if (source === "reserve") buffered++;
-  recent.unshift(site);
-  $("#menu").title = live + " sites generated live · " + buffered + " from the Qwen reserve";
-  recent.length = Math.min(3, recent.length);
-  $("#state").textContent = live + " live · " + buffered + " pre-generated by Qwen";
+function counts() {
+  $("#state").textContent = live + " live · " + buffered + " cached · " + pendingSites.length + " ready";
 }
-function fromPool() {
-  if (!pool.length) return;
-  const scores = pool.map((s) =>
-    recent.reduce(
-      (sum, r, i) =>
-        sum +
-        (3 - i) *
-          ((s.layout === r.layout) * 4 +
-            (s.image === r.image) * 3 +
-            (s.palette === r.palette) * 2 +
-            (s.control === r.control)),
-      0,
-    ),
-  );
-  const best = choice(pool.filter((_, i) => scores[i] === Math.min(...scores)));
-  pool.splice(pool.indexOf(best), 1);
-  append(best, "reserve");
+function fill() {
+  const distance = () => edge.getBoundingClientRect().top - innerHeight;
+  while (distance() < innerHeight * 0.55 && (pendingSites.length || pool.length)) {
+    if (pendingSites.length) {
+      const item = pendingSites.shift();
+      persist();
+      try {
+        render(item.site, item.origin);
+        if (item.origin === "live") live++;
+        else buffered++;
+      } catch {
+        continue;
+      }
+    } else {
+      const item = pool.splice(random() % pool.length, 1)[0];
+      render(item, "reserve");
+      buffered++;
+    }
+  }
+  counts();
 }
 async function extend() {
   if (document.hidden) return;
-  const distance = () => edge.getBoundingClientRect().top - innerHeight;
-  // Give the live model the first available slot beyond the initial viewport.
-  while (pool.length && distance() < innerHeight * 0.16) fromPool();
-  if (pending || Date.now() < retryAt || distance() > innerHeight * 5) return;
+  fill();
+  if (pending || Date.now() < retryAt || pendingSites.length >= 10) return;
   pending = true;
   edge.textContent = "Dreaming up another website…";
   try {
     const response = await fetch("/api/scene/" + random(), {
       method: "POST",
-      headers: { "X-Aegis-Site": "1" },
-      signal: AbortSignal.timeout(48000),
+      headers: { "X-Aegis-Site": "2" },
+      signal: AbortSignal.timeout(66000),
     });
     if (!response.ok) throw new Error();
-    const spec = await response.json();
-    live++;
-    append(spec, "live");
+    const site = await response.json();
+    if (edge.getBoundingClientRect().top < innerHeight * 5 && !pendingSites.length) {
+      render(site, "live");
+      live++;
+    } else {
+      pendingSites.push({ site, origin: "live" });
+      persist();
+    }
+    counts();
   } catch {
-    retryAt = Date.now() + 2400;
+    retryAt = Date.now() + 3000;
     edge.textContent = "Waiting for the local model · retrying…";
   } finally {
     pending = false;
   }
 }
+for (const entry of pendingSites) if (entry) entry.origin = "cached";
 history.scrollRestoration = "manual";
 extend();
-setInterval(extend, 350);
+setInterval(extend, 500);

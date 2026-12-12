@@ -1,578 +1,1047 @@
-// Previously generated on-device by Qwen 3.5 2B. Used once per visit while inference catches up.
+// Local Qwen generations, including six studies with editorial copy and branch labels.
 export const reserve = [
   {
-    "layout": "directory",
-    "palette": "porcelain",
-    "type": "terminal",
-    "image": "metropolis",
-    "control": "keys",
-    "ornament": "barcode",
-    "brand": "Metro-Reg",
-    "title": "City Choice",
-    "intro": "Select a rule to define your street today. Click once to apply.",
-    "items": [
+    "brand": "The Echoes",
+    "title": "Shadows & Sun",
+    "intro": "Choose a borrowed identity for a town where shadows vote.",
+    "paper": "#1a150f",
+    "ink": "#e8dcd3",
+    "accent": "#ff6b6b",
+    "font": "serif",
+    "tree": {
+      "boxes": "PGRPCC",
+      "brand": "21",
+      "title": "21",
+      "intro": "21",
+      "art": "3345",
+      "story": "3345",
+      "button": "3345",
+      "widgets": [
+        {
+          "kind": "meter",
+          "at": "3345"
+        },
+        {
+          "kind": "meter",
+          "at": "3345"
+        }
+      ]
+    },
+    "surfaces": [
       {
-        "label": "Bike lanes",
-        "result": "Pedestrians blocked; no bikes allowed in zone A105."
+        "method": "hull",
+        "points": "560 120 870 330 190 440 610 330 360 520",
+        "color": "#e8dcd3",
+        "finish": "satin",
+        "axis": "x",
+        "motion": "00010",
+        "copies": "5"
       },
       {
-        "label": "Noise limits",
-        "result": "Whispering enforced; jazz clubs shut until dawn."
-      },
-      {
-        "label": "Dog laws",
-        "result": "Mutt patrol units deployed; all dogs must bark first."
+        "method": "skin",
+        "points": "240 600 870 300 190 440 610 300",
+        "color": "#ff6b6b",
+        "finish": "wire",
+        "axis": "x",
+        "motion": "00020",
+        "copies": "3"
       }
-    ]
+    ],
+    "states": {
+      "A": {
+        "message": "The library has two voices left.",
+        "action": "Borrow Mara",
+        "next": "B",
+        "effect": "shrink",
+        "alternate": "Wake the mayor"
+      },
+      "B": {
+        "message": "You are Mara. Every book knows you by name.",
+        "action": "Open the library",
+        "next": "C",
+        "effect": "invert"
+      },
+      "C": {
+        "message": "Your shadow has declared tomorrow a holiday.",
+        "action": "Return the voice",
+        "next": "A",
+        "effect": "freeze"
+      }
+    }
   },
   {
-    "layout": "catalog",
-    "palette": "lagoon",
-    "type": "news",
-    "image": "tides",
-    "control": "tabs",
-    "ornament": "seal",
-    "brand": "Desert Courier",
-    "title": "The Unsent Letters",
-    "intro": "Your voice is out of time. Send it here.",
-    "items": [
+    "brand": "Volcanic Winter",
+    "title": "Crater Crave OS",
+    "intro": "At the edge of the crater, the steam has started to sing.",
+    "paper": "#FFD700",
+    "ink": "#333333",
+    "accent": "#FF4500",
+    "font": "mono",
+    "tree": {
+      "boxes": "RSPG",
+      "brand": "21",
+      "title": "21",
+      "intro": "21",
+      "art": "1",
+      "story": "21",
+      "button": "22",
+      "widgets": [
+        {
+          "kind": "ticker",
+          "at": "1"
+        },
+        {
+          "kind": "meter",
+          "at": "3"
+        }
+      ]
+    },
+    "surfaces": [
       {
-        "label": "Box 404",
-        "result": "It waits, you must."
+        "method": "hull",
+        "points": "555 890 200 650 400 400 700 555 100 500 100",
+        "color": "#FFFFFF",
+        "finish": "wire",
+        "axis": "x",
+        "motion": "02784",
+        "copies": "3"
       },
       {
-        "label": "Phone 2199",
-        "result": "No signal, just grief."
-      },
-      {
-        "label": "The Window",
-        "result": "The sun bleeds out now."
+        "method": "sweep",
+        "points": "555 890 200 650 400 400 700 555 100 500 100",
+        "color": "#E0FFFF",
+        "finish": "wire",
+        "axis": "y",
+        "motion": "02784",
+        "copies": "3"
       }
-    ]
+    ],
+    "states": {
+      "A": {
+        "message": "A signal is rising through the ash.",
+        "action": "Follow the heat",
+        "next": "B",
+        "effect": "shrink",
+        "alternate": "Ride the steam"
+      },
+      "B": {
+        "message": "The heat travels north beneath a city of glass.",
+        "action": "Turn the dial",
+        "next": "C",
+        "effect": "shrink"
+      },
+      "C": {
+        "message": "A cloud of warm snow settles on the station.",
+        "action": "Cool the core",
+        "next": "A",
+        "effect": "shrink"
+      }
+    }
   },
   {
-    "layout": "directory",
-    "palette": "orchid",
-    "type": "grotesk",
-    "image": "portal",
-    "control": "shuffle",
-    "ornament": "barcode",
-    "brand": "Lavanderia",
-    "title": "The Final Laundromat",
-    "intro": "To decode the pastime of tomorrow.",
-    "items": [
+    "brand": "SATELLITE",
+    "title": "Echoes",
+    "intro": "A silent satellite wants to join your orbit.",
+    "paper": "#F0F4F8",
+    "ink": "#1A1A20",
+    "accent": "#C0C0C0",
+    "font": "serif",
+    "tree": {
+      "boxes": "PGPRCGCS",
+      "brand": "23",
+      "title": "1",
+      "intro": "3",
+      "art": "5",
+      "story": "4",
+      "button": "3",
+      "widgets": [
+        {
+          "kind": "badge",
+          "at": "1"
+        },
+        {
+          "kind": "badge",
+          "at": "2"
+        }
+      ]
+    },
+    "surfaces": [
       {
-        "label": "The Past?",
-        "result": "You will see the laundry from 1982."
+        "method": "ribbon",
+        "points": "000 450 600 900 900 700",
+        "color": "#a8c0d0",
+        "finish": "chrome",
+        "axis": "x",
+        "motion": "00000",
+        "copies": "5"
       },
       {
-        "label": "Future?",
-        "result": "You will hear whispers of neon lights."
-      },
-      {
-        "label": "Silence?",
-        "result": "You will feel the dust settle still."
+        "method": "ribbon",
+        "points": "000 900 550 350 450 800",
+        "color": "#2a1a10",
+        "finish": "chrome",
+        "axis": "y",
+        "motion": "50000",
+        "copies": "5"
       }
-    ]
+    ],
+    "states": {
+      "A": {
+        "message": "Two signals. One available channel.",
+        "action": "Answer the ring",
+        "next": "B",
+        "effect": "melt",
+        "alternate": "Follow the stars"
+      },
+      "B": {
+        "message": "The ring folds itself into a tiny silver moon.",
+        "action": "Fold the sky",
+        "next": "C",
+        "effect": "freeze"
+      },
+      "C": {
+        "message": "There is a second Earth behind the first.",
+        "action": "Call home",
+        "next": "B",
+        "effect": "melt"
+      }
+    }
   },
   {
-    "layout": "panorama",
-    "palette": "midnight",
-    "type": "terminal",
-    "image": "crystal",
-    "control": "tabs",
-    "ornament": "seal",
-    "brand": "AquaSage",
-    "title": "Ritual Builder",
-    "intro": "Select a vessel, an incantation, and an outcome.",
-    "items": [
+    "brand": "Insecta",
+    "title": "Orchestra",
+    "intro": "Tune an orchestra of insects under a violet sky.",
+    "paper": "#0a0a0f",
+    "ink": "#ffffff",
+    "accent": "#8b0000",
+    "font": "sans",
+    "tree": {
+      "boxes": "PGRPSCGG",
+      "brand": "21",
+      "title": "1",
+      "intro": "3",
+      "art": "4",
+      "story": "5",
+      "button": "21",
+      "widgets": [
+        {
+          "kind": "rule",
+          "at": "1"
+        },
+        {
+          "kind": "rule",
+          "at": "2"
+        }
+      ]
+    },
+    "surfaces": [
       {
-        "label": "Chamber of Glass",
-        "result": "The room glows as you drink from it."
+        "method": "revolve",
+        "points": "143 055 436 632 750 813",
+        "color": "#c00a00",
+        "finish": "chrome",
+        "axis": "z",
+        "motion": "09078",
+        "copies": "8"
       },
       {
-        "label": "Echo Chamber",
-        "result": "Your voice becomes a low underwater rumble."
-      },
-      {
-        "label": "Void Chamber",
-        "result": "Nothing happens, only deep silence remains."
+        "method": "revolve",
+        "points": "143 055 344 663 776 842",
+        "color": "#a0a0c0",
+        "finish": "glass",
+        "axis": "z",
+        "motion": "09078",
+        "copies": "8"
       }
-    ]
+    ],
+    "states": {
+      "A": {
+        "message": "The conductor has six hands.",
+        "action": "Cue the cicadas",
+        "next": "C",
+        "effect": "invert",
+        "alternate": "Cue the bees"
+      },
+      "B": {
+        "message": "The bees hum a chord that bends the horizon.",
+        "action": "Take a bow",
+        "next": "C",
+        "effect": "mirror"
+      },
+      "C": {
+        "message": "Every window starts to rattle in unison.",
+        "action": "Repeat the chorus",
+        "next": "A",
+        "effect": "invert"
+      }
+    }
   },
   {
-    "layout": "catalog",
-    "palette": "orchid",
-    "type": "grotesk",
-    "image": "botanical",
-    "control": "switches",
-    "ornament": "coordinates",
-    "brand": "Aquaticia Services",
-    "title": "Decode Depth",
-    "intro": "Please select one of the following coordinates to unlock your archive.",
-    "items": [
+    "brand": "Medi-Medley",
+    "title": "Arise!",
+    "intro": "The oldest arcade above the clouds accepts only wishes.",
+    "paper": "#0a0f14",
+    "ink": "#ffffff",
+    "accent": "#8b00ff",
+    "font": "serif",
+    "tree": {
+      "boxes": "GCRPSGCR",
+      "brand": "512",
+      "title": "512",
+      "intro": "251",
+      "art": "331",
+      "story": "111",
+      "button": "111",
+      "widgets": [
+        {
+          "kind": "clock",
+          "at": "1234"
+        },
+        {
+          "kind": "stamp",
+          "at": "543"
+        }
+      ]
+    },
+    "surfaces": [
       {
-        "label": "North Quadrant",
-        "result": "Recover ledger."
+        "method": "revolve",
+        "points": "200 673 007 309 512",
+        "color": "#c0ff88",
+        "finish": "chrome",
+        "axis": "y",
+        "motion": "45900",
+        "copies": "3"
       },
       {
-        "label": "West Passage",
-        "result": "Unmask identity."
-      },
-      {
-        "label": "South Harbor",
-        "result": "Open vault."
+        "method": "revolve",
+        "points": "250 890 107 555 646",
+        "color": "#ff33a3",
+        "finish": "glass",
+        "axis": "z",
+        "motion": "51200",
+        "copies": "3"
       }
-    ]
+    ],
+    "states": {
+      "A": {
+        "message": "Your last token is glowing.",
+        "action": "Trade it",
+        "next": "C",
+        "effect": "invert",
+        "alternate": "Keep it"
+      },
+      "B": {
+        "message": "A tiny wheel begins to count backwards.",
+        "action": "Turn the wheel",
+        "next": "C",
+        "effect": "invert"
+      },
+      "C": {
+        "message": "A new floor appears under your feet.",
+        "action": "Take a chance",
+        "next": "B",
+        "effect": "invert"
+      }
+    }
   },
   {
-    "layout": "catalog",
-    "palette": "cherry",
-    "type": "grotesk",
-    "image": "crystal",
-    "control": "accordion",
-    "ornament": "ticker",
-    "brand": "P.O. Pulpit",
-    "title": "Lost Decades Bargain",
-    "intro": "Tap to steal a century!",
-    "items": [
+    "brand": "Discarded Dreams",
+    "title": "Choose New Law",
+    "intro": "Your dream starts over each time you change the law.",
+    "paper": "#FF0000",
+    "ink": "#111111",
+    "accent": "#00FF00",
+    "font": "mono",
+    "tree": {
+      "boxes": "RSCGCPGC",
+      "brand": "21",
+      "title": "13",
+      "intro": "24",
+      "art": "5",
+      "story": "3",
+      "button": "4",
+      "widgets": [
+        {
+          "kind": "stamp",
+          "at": "123"
+        },
+        {
+          "kind": "badge",
+          "at": "45"
+        }
+      ]
+    },
+    "surfaces": [
       {
-        "label": "The Great Gloomlocky",
-        "result": "You walk in wearing your eyes."
+        "method": "skin",
+        "points": "192 750 309 455 900 555",
+        "color": "#F0E68B",
+        "finish": "chrome",
+        "axis": "x",
+        "motion": "50000",
+        "copies": "5"
       },
       {
-        "label": "The Missing Midnight Door",
-        "result": "Your house appears under the moonlight!"
-      },
-      {
-        "label": "The Vanished Vintner's Wife",
-        "result": "She appears, she is still here..."
+        "method": "skin",
+        "points": "200 600 809 255 500 900 455",
+        "color": "#C4DDE2",
+        "finish": "glass",
+        "axis": "x",
+        "motion": "10000",
+        "copies": "2"
       }
-    ]
+    ],
+    "states": {
+      "A": {
+        "message": "Pick a rule for this universe.",
+        "action": "Reverse rain",
+        "next": "B",
+        "effect": "bloom",
+        "alternate": "Rescind gravity"
+      },
+      "B": {
+        "message": "The floor sends a red rainstorm up to the sky.",
+        "action": "Open a door",
+        "next": "C",
+        "effect": "melt"
+      },
+      "C": {
+        "message": "Stars dissolve like confetti in a glass jar.",
+        "action": "Wake up",
+        "next": "A",
+        "effect": "bloom"
+      }
+    }
   },
   {
-    "layout": "poster",
-    "palette": "marine",
-    "type": "news",
-    "image": "crystal",
-    "control": "steps",
-    "ornament": "seal",
-    "brand": "Sigh & Steel Co.",
-    "title": "Weave Your Own Mist",
-    "intro": "The airport hums, but only you can tune it.",
-    "items": [
+    "brand": "DesertPhone",
+    "title": "Silica Vibe",
+    "intro": "Touch the glass to listen.",
+    "paper": "#ffffff",
+    "ink": "#000000",
+    "accent": "#b30000",
+    "font": "mono",
+    "tree": {
+      "boxes": "PPGGCCG",
+      "brand": "21",
+      "title": "5",
+      "intro": "4",
+      "art": "3",
+      "story": "2",
+      "button": "1",
+      "widgets": [
+        {
+          "kind": "ticker",
+          "at": "1"
+        },
+        {
+          "kind": "ticker",
+          "at": "2"
+        }
+      ]
+    },
+    "surfaces": [
       {
-        "label": "1. The Echo Tower",
-        "result": "The wind whispers through its glass ribs."
+        "method": "skin",
+        "points": "270 900 187 150 946 927 000",
+        "color": "#000000",
+        "finish": "chrome",
+        "axis": "z",
+        "motion": "18000",
+        "copies": "3"
       },
       {
-        "label": "2. The Silent Bridge",
-        "result": "Levitation hangs from the shadowed clouds."
-      },
-      {
-        "label": "3. The Rainfall Gate",
-        "result": "Water drips down the metal skeleton."
+        "method": "skin",
+        "points": "270 900 557 558 113 116 129 492 699 550",
+        "color": "#ffffff",
+        "finish": "glass",
+        "axis": "z",
+        "motion": "50000",
+        "copies": "3"
       }
-    ]
+    ],
+    "states": {
+      "A": {
+        "message": "Welcome to the silent canyon.",
+        "action": "start_exploration",
+        "next": "B",
+        "effect": "freeze",
+        "alternate": "start_exploration"
+      },
+      "B": {
+        "message": "Your pet is awake in booth 402.",
+        "action": "adopt_pet",
+        "next": "C",
+        "effect": "shrink"
+      },
+      "C": {
+        "message": "The city sleeps. You must choose now.",
+        "action": "close_app",
+        "next": "A",
+        "effect": "shrink"
+      }
+    }
   },
   {
-    "layout": "console",
-    "palette": "marine",
-    "type": "terminal",
-    "image": "crystal",
-    "control": "dial",
-    "ornament": "clock",
-    "brand": "PitStop",
-    "title": "SIGNAL",
-    "intro": "DELIVERY FREQUENCIES",
-    "items": [
+    "brand": "OrchestraOfMaggots",
+    "title": "The Insect Symphony",
+    "intro": "Blast off!",
+    "paper": "#8bc34a",
+    "ink": "#000000",
+    "accent": "#ffd700",
+    "font": "mono",
+    "tree": {
+      "boxes": "PRCSPSPP",
+      "brand": "1234",
+      "title": "5432",
+      "intro": "1234",
+      "art": "3211",
+      "story": "2113",
+      "button": "1234",
+      "widgets": [
+        {
+          "kind": "meter",
+          "at": "1"
+        },
+        {
+          "kind": "meter",
+          "at": "2"
+        }
+      ]
+    },
+    "surfaces": [
       {
-        "label": "CIVIAN PACKETS",
-        "result": "Your city lights will illuminate for 12 cycles."
+        "method": "skin",
+        "points": "000 990 409 550 304 614",
+        "color": "#000080",
+        "finish": "glass",
+        "axis": "x",
+        "motion": "50000",
+        "copies": "3"
       },
       {
-        "label": "FROZEN FRUITS",
-        "result": "A single frozen berry descends with a hiss."
-      },
-      {
-        "label": "DATA DRUMS",
-        "result": "The machine hums and returns your payment now."
+        "method": "skin",
+        "points": "000 990 428 614 526",
+        "color": "#ff0000",
+        "finish": "chrome",
+        "axis": "y",
+        "motion": "60000",
+        "copies": "3"
       }
-    ]
+    ],
+    "states": {
+      "A": {
+        "message": "Welcome to the hive. You chose 'Change Our Dance'.",
+        "action": "Enter Hive",
+        "next": "B",
+        "effect": "bloom",
+        "alternate": "Exit Now"
+      },
+      "B": {
+        "message": "The law of wings takes hold. All vibrate in time.",
+        "action": "Wiggle On",
+        "next": "C",
+        "effect": "split"
+      },
+      "C": {
+        "message": "Silence reigns. The melody fades gently.",
+        "action": "Stay Quiet",
+        "next": "A",
+        "effect": "freeze"
+      }
+    }
   },
   {
-    "layout": "directory",
-    "palette": "marine",
-    "type": "terminal",
-    "image": "portal",
-    "control": "shuffle",
-    "ornament": "barcode",
-    "brand": "Atmosphere Corp",
-    "title": "Weather Programmer",
-    "intro": "Enter your wish for the sky.",
-    "items": [
+    "brand": "Spectre",
+    "title": "The Cipher Vault",
+    "intro": "Enter the silent room of memory.",
+    "paper": "#F5F5DC",
+    "ink": "#000000",
+    "accent": "#8B0000",
+    "font": "mono",
+    "tree": {
+      "boxes": "CSCSPPG",
+      "brand": "123",
+      "title": "45",
+      "intro": "123",
+      "art": "21",
+      "story": "211",
+      "button": "2112",
+      "widgets": [
+        {
+          "kind": "clock",
+          "at": "2123"
+        },
+        {
+          "kind": "stamp",
+          "at": "2124"
+        }
+      ]
+    },
+    "surfaces": [
       {
-        "label": "Rainfall",
-        "result": "Storm clouds gather and descend upon the city."
+        "method": "ribbon",
+        "points": "000 990 607 400 000 530 100 100",
+        "color": "#808000",
+        "finish": "glass",
+        "axis": "x",
+        "motion": "15000",
+        "copies": "1"
       },
       {
-        "label": "Snowstorm",
-        "result": "Frozen flakes fall softly across the ancient walls."
+        "method": "ribbon",
+        "points": "000 990 607 400 000 530 100 100",
+        "color": "#808000",
+        "finish": "chrome",
+        "axis": "z",
+        "motion": "25000",
+        "copies": "2"
       },
       {
-        "label": "Thunder",
-        "result": "Lightning strikes the horizon with a deafening roar."
+        "method": "ribbon",
+        "points": "000 990 607 400 000 530 100 100 150 600",
+        "color": "#FF0000",
+        "finish": "glass",
+        "axis": "x",
+        "motion": "18000",
+        "copies": "2"
       }
-    ]
+    ],
+    "states": {
+      "A": {
+        "message": "You stand before the veil.",
+        "action": "unveil",
+        "next": "B",
+        "effect": "freeze",
+        "alternate": "ignore"
+      },
+      "B": {
+        "message": "A silent guardian sleeps.",
+        "action": "enter",
+        "next": "C",
+        "effect": "twirl"
+      },
+      "C": {
+        "message": "The truth is locked away.",
+        "action": "leave",
+        "next": "A",
+        "effect": "shrink"
+      }
+    }
   },
   {
-    "layout": "panorama",
-    "palette": "apricot",
-    "type": "grotesk",
-    "image": "metropolis",
-    "control": "tabs",
-    "ornament": "clock",
-    "brand": "TERRITORY X",
-    "title": "THE ORACLE",
-    "intro": "Select a path through the void.",
-    "items": [
+    "brand": "Echo",
+    "title": "Memory Garden",
+    "intro": "Select a lost memory to begin.",
+    "paper": "#FFFFFF",
+    "ink": "#000000",
+    "accent": "#FFA500",
+    "font": "mono",
+    "tree": {
+      "boxes": "RGSPCGCR",
+      "brand": "1234",
+      "title": "1234",
+      "intro": "512",
+      "art": "1234",
+      "story": "1234",
+      "button": "512",
+      "widgets": [
+        {
+          "kind": "stamp",
+          "at": "1234"
+        },
+        {
+          "kind": "stamp",
+          "at": "1234"
+        }
+      ]
+    },
+    "surfaces": [
       {
-        "label": "THE VOID",
-        "result": "The park has been erased, time frozen on a grey plane."
+        "method": "revolve",
+        "points": "000 990 999 600 000 750 000",
+        "color": "#000000",
+        "finish": "glass",
+        "axis": "z",
+        "motion": "50000",
+        "copies": "1"
       },
       {
-        "label": "GHOSTS",
-        "result": "Silhouettes dance in neon light, the music is too loud to hear."
-      },
-      {
-        "label": "ECHOES",
-        "result": "The children's laughter echoes endlessly while the structure falls silent."
+        "method": "revolve",
+        "points": "000 990 999 600 120 000 750 000",
+        "color": "#FFA500",
+        "finish": "chrome",
+        "axis": "z",
+        "motion": "50000",
+        "copies": "2"
       }
-    ]
+    ],
+    "states": {
+      "A": {
+        "message": "Silence fills the garden.",
+        "action": "enter",
+        "next": "B",
+        "effect": "freeze",
+        "alternate": "start"
+      },
+      "B": {
+        "message": "A voice whispers in your ear.",
+        "action": "continue",
+        "next": "C",
+        "effect": "split"
+      },
+      "C": {
+        "message": "The story ends here. You have returned.",
+        "action": "exit",
+        "next": "A",
+        "effect": "shrink"
+      }
+    }
   },
   {
-    "layout": "panorama",
-    "palette": "marine",
-    "type": "grotesk",
-    "image": "vortex",
-    "control": "switches",
-    "ornament": "barcode",
-    "brand": "Nocturnal Dynamics",
-    "title": "The Sleepless Architect",
-    "intro": "Tune the rhythm to restore your slumber.",
-    "items": [
+    "brand": "AquaVision",
+    "title": "Underwater Cinema",
+    "intro": "Dive to view an impossible film.",
+    "paper": "#101010",
+    "ink": "#FFFFFF",
+    "accent": "#E0F7FA",
+    "font": "mono",
+    "tree": {
+      "boxes": "RSCSPPGC",
+      "brand": "2135",
+      "title": "2145",
+      "intro": "2155",
+      "art": "2134",
+      "story": "2144",
+      "button": "2154",
+      "widgets": [
+        {
+          "kind": "history",
+          "at": "2134"
+        },
+        {
+          "kind": "meter",
+          "at": "2134"
+        }
+      ]
+    },
+    "surfaces": [
       {
-        "label": "Vibrant Rhythm",
-        "result": "Cleanses sleep cycles through deep vibration."
+        "method": "sweep",
+        "points": "000 600 099 500 900",
+        "color": "#F0F0F0",
+        "finish": "glass",
+        "axis": "z",
+        "motion": "90000",
+        "copies": "5"
       },
       {
-        "label": "Silent Humming",
-        "result": "Indulges a gentle whisper in your resting place."
-      },
-      {
-        "label": "Deep Pulse",
-        "result": "Triggers rapid-fire waves to wake you gently."
+        "method": "sweep",
+        "points": "050 600 509 400 505",
+        "color": "#1A1A1A",
+        "finish": "glass",
+        "axis": "z",
+        "motion": "10000",
+        "copies": "3"
       }
-    ]
+    ],
+    "states": {
+      "A": {
+        "message": "Your request is processed.",
+        "action": "Enter Story",
+        "next": "B",
+        "effect": "shrink",
+        "alternate": "View Gallery"
+      },
+      "B": {
+        "message": "Impossible items found.",
+        "action": "Order Ticket",
+        "next": "C",
+        "effect": "split"
+      },
+      "C": {
+        "message": "Ticket delivered.",
+        "action": "Enter Room",
+        "next": "A",
+        "effect": "shrink"
+      }
+    }
   },
   {
-    "layout": "journal",
-    "palette": "orchid",
-    "type": "news",
-    "image": "crystal",
-    "control": "dial",
-    "ornament": "clock",
-    "brand": "noodles & co.",
-    "title": "Ding-Dong!",
-    "intro": "Tonight’s specials come from a dream.",
-    "items": [
+    "brand": "Nebula Transit",
+    "title": "Lost Horizons",
+    "intro": "Travel to a memory only you feel.",
+    "paper": "#051203",
+    "ink": "#F4D087",
+    "accent": "#00E5FF",
+    "font": "mono",
+    "tree": {
+      "boxes": "SRSPPCSG",
+      "brand": "2",
+      "title": "3",
+      "intro": "1",
+      "art": "2",
+      "story": "4",
+      "button": "2",
+      "widgets": [
+        {
+          "kind": "ticker",
+          "at": "3"
+        },
+        {
+          "kind": "ticker",
+          "at": "4"
+        }
+      ]
+    },
+    "surfaces": [
       {
-        "label": "Fresh",
-        "result": "Your bowl of fresh ramen melts in your warm hands."
+        "method": "sweep",
+        "points": "000 900 109 062 900 118",
+        "color": "#c0c0c0",
+        "finish": "chrome",
+        "axis": "x",
+        "motion": "50000",
+        "copies": "5"
       },
       {
-        "label": "Spicy",
-        "result": "A kick of fire sends you running into the next aisle!"
-      },
-      {
-        "label": "Vegan",
-        "result": "Your tofu soup arrives hot and ready for a hug."
+        "method": "sweep",
+        "points": "000 900 109 062 900 118",
+        "color": "#c0c0c0",
+        "finish": "chrome",
+        "axis": "z",
+        "motion": "50000",
+        "copies": "5"
       }
-    ]
+    ],
+    "states": {
+      "A": {
+        "message": "You are at the starting point of memory.",
+        "action": "Continue Journey",
+        "next": "B",
+        "effect": "shrink",
+        "alternate": "Rest and Begin"
+      },
+      "B": {
+        "message": "The golden sky has faded.",
+        "action": "Enter Memory",
+        "next": "C",
+        "effect": "freeze"
+      },
+      "C": {
+        "message": "Time rewinds to the moon's birth.",
+        "action": "Return Home",
+        "next": "A",
+        "effect": "shrink"
+      }
+    }
   },
   {
-    "layout": "ticket",
-    "palette": "dusk",
-    "type": "grotesk",
-    "image": "vortex",
-    "control": "shuffle",
-    "ornament": "coordinates",
-    "brand": "Aethelgard Inc.",
-    "title": "The Weather Pact",
-    "intro": "Beware: Bargains may vanish.",
-    "items": [
+    "brand": "Coral",
+    "title": "Sculpted Dreamer",
+    "intro": "Where bread becomes dimensions.",
+    "paper": "#F5F5DC",
+    "ink": "#000000",
+    "accent": "#FFD700",
+    "font": "mono",
+    "tree": {
+      "boxes": "CRRSPPSS",
+      "brand": "1234",
+      "title": "455",
+      "intro": "1234",
+      "art": "455",
+      "story": "21",
+      "button": "1234",
+      "widgets": [
+        {
+          "kind": "stamp",
+          "at": "2"
+        },
+        {
+          "kind": "ticker",
+          "at": "5"
+        }
+      ]
+    },
+    "surfaces": [
       {
-        "label": "Sunny Dusk",
-        "result": "Your credit expires in a millisecond."
+        "method": "skin",
+        "points": "330 750 018 450 215 600 950 700",
+        "color": "#c0e0f0",
+        "finish": "glass",
+        "axis": "x",
+        "motion": "00099",
+        "copies": "2"
       },
       {
-        "label": "Frostless Night",
-        "result": "No coins, no luck, only ice."
-      },
-      {
-        "label": "Thunder Pact",
-        "result": "You owe the sky for its mercy."
+        "method": "fold",
+        "points": "350 750 028 380 200 300 400",
+        "color": "#dcdcdc",
+        "finish": "ink",
+        "axis": "y",
+        "motion": "00099",
+        "copies": "3"
       }
-    ]
+    ],
+    "states": {
+      "A": {
+        "message": "The dough breathes in silence.",
+        "action": "Descend",
+        "next": "B",
+        "effect": "melt",
+        "alternate": "Ascend"
+      },
+      "B": {
+        "message": "Golden crusts bloom gently.",
+        "action": "Explore",
+        "next": "C",
+        "effect": "bloom"
+      },
+      "C": {
+        "message": "Dark crumbs ripple deep.",
+        "action": "Collect",
+        "next": "B",
+        "effect": "split"
+      }
+    }
   },
   {
-    "layout": "console",
-    "palette": "carbon",
-    "type": "terminal",
-    "image": "vortex",
-    "control": "dial",
-    "ornament": "clock",
-    "brand": "The Unspool",
-    "title": "Silent Echoes",
-    "intro": "Select the frequency to listen.",
-    "items": [
+    "brand": "Nyx-Train",
+    "title": "Welcome",
+    "intro": "Travel through eternity safe.",
+    "paper": "#05050f",
+    "ink": "#ffffff",
+    "accent": "#2a8cc5",
+    "font": "sans",
+    "tree": {
+      "boxes": "CSPRGGCC",
+      "brand": "21",
+      "title": "3",
+      "intro": "4",
+      "art": "5",
+      "story": "21",
+      "button": "345",
+      "widgets": [
+        {
+          "kind": "clock",
+          "at": "12"
+        },
+        {
+          "kind": "meter",
+          "at": "4"
+        }
+      ]
+    },
+    "surfaces": [
       {
-        "label": "Frequency",
-        "result": "Signal absorbed into the void."
+        "method": "skin",
+        "points": "120 780 558 180 000 999 150",
+        "color": "#f0f4f8",
+        "finish": "glass",
+        "axis": "x",
+        "motion": "09000",
+        "copies": "3"
       },
       {
-        "label": "Echo Time",
-        "result": "Ghostly sounds repeat in loop."
-      },
-      {
-        "label": "Volume",
-        "result": "Static consumes all data streams."
+        "method": "skin",
+        "points": "120 780 558 180 000 999 150",
+        "color": "#f0f4f8",
+        "finish": "glass",
+        "axis": "x",
+        "motion": "09000",
+        "copies": "3"
       }
-    ]
+    ],
+    "states": {
+      "A": {
+        "message": "You are on the track.",
+        "action": "B",
+        "next": "B",
+        "effect": "shrink",
+        "alternate": "C"
+      },
+      "B": {
+        "message": "The deal is sealed.",
+        "action": "D",
+        "next": "C",
+        "effect": "shrink"
+      },
+      "C": {
+        "message": "You have landed.",
+        "action": "E",
+        "next": "B",
+        "effect": "shrink"
+      }
+    }
   },
   {
-    "layout": "console",
-    "palette": "dusk",
-    "type": "terminal",
-    "image": "eclipse",
-    "control": "steps",
-    "ornament": "clock",
-    "brand": "Chronos Post Office",
-    "title": "The Lost Decades",
-    "intro": "Time slips away. We deliver what remains.",
-    "items": [
+    "brand": "Eternity",
+    "title": "The Ticket",
+    "intro": "Your final transit.",
+    "paper": "#FDFCF9",
+    "ink": "#121212",
+    "accent": "#808080",
+    "font": "serif",
+    "tree": {
+      "boxes": "CSPGPGCP",
+      "brand": "21",
+      "title": "22",
+      "intro": "23",
+      "art": "24",
+      "story": "25",
+      "button": "21",
+      "widgets": [
+        {
+          "kind": "history",
+          "at": "1"
+        },
+        {
+          "kind": "history",
+          "at": "2"
+        }
+      ]
+    },
+    "surfaces": [
       {
-        "label": "A Forgotten Letter",
-        "result": "You buy silence for three years. It never arrives."
+        "method": "fold",
+        "points": "343 880 979 666 925 000",
+        "color": "#121212",
+        "finish": "satin",
+        "axis": "x",
+        "motion": "09090",
+        "copies": "5"
       },
       {
-        "label": "An Era's Dust",
-        "result": "You return the moment instantly, forever paused here."
-      },
-      {
-        "label": "A Midnight Song",
-        "result": "The song lingers in your memory until morning breaks."
+        "method": "fold",
+        "points": "343 880 979 666 925 000",
+        "color": "#FFFFFF",
+        "finish": "satin",
+        "axis": "x",
+        "motion": "05050",
+        "copies": "5"
       }
-    ]
-  },
-  {
-    "layout": "directory",
-    "palette": "cherry",
-    "type": "news",
-    "image": "vortex",
-    "control": "switches",
-    "ornament": "coordinates",
-    "brand": "Volcanic",
-    "title": "Winter's Cracks",
-    "intro": "Select a persona and witness the winter.",
-    "items": [
-      {
-        "label": "The Keeper",
-        "result": "It holds the cold in silence."
+    ],
+    "states": {
+      "A": {
+        "message": "Welcome to Eternity.",
+        "action": "Enter A",
+        "next": "B",
+        "effect": "shrink",
+        "alternate": "Exit B"
       },
-      {
-        "label": "The Shrieker",
-        "result": "It screams against the gray."
+      "B": {
+        "message": "The Station of Dust",
+        "action": "Walk West",
+        "next": "C",
+        "effect": "bloom"
       },
-      {
-        "label": "The Drifter",
-        "result": "It vanishes into the ash."
+      "C": {
+        "message": "The Garden of Light",
+        "action": "Exit C",
+        "next": "A",
+        "effect": "shrink"
       }
-    ]
-  },
-  {
-    "layout": "catalog",
-    "palette": "porcelain",
-    "type": "grotesk",
-    "image": "botanical",
-    "control": "shuffle",
-    "ornament": "seal",
-    "brand": "Abyssal Archives",
-    "title": "Whispers in the Current",
-    "intro": "Enter beneath to ask the tide one question.",
-    "items": [
-      {
-        "label": "The Quietest Depths",
-        "result": "Your answer echoes with hollow silence."
-      },
-      {
-        "label": "Drowned Sunlight",
-        "result": "Time flows backward beneath the waves."
-      },
-      {
-        "label": "Salt and Dust",
-        "result": "The truth comes to you as a heavy sigh."
-      }
-    ]
-  },
-  {
-    "layout": "desktop",
-    "palette": "marine",
-    "type": "terminal",
-    "image": "portal",
-    "control": "tabs",
-    "ornament": "clock",
-    "brand": "THE LAUNDROMAT",
-    "title": "LAST BREATHS",
-    "intro": "Visit the final laundromat to adopt a synthetic soul. One click changes your reality.",
-    "items": [
-      {
-        "label": "LAWN BIRD",
-        "result": "It hums in digital silence."
-      },
-      {
-        "label": "MOON PUPPY",
-        "result": "You see it floating on pixel stars."
-      },
-      {
-        "label": "WATER SPIKE",
-        "result": "Your skin feels cold and synthetic."
-      }
-    ]
-  },
-  {
-    "layout": "ticket",
-    "palette": "marine",
-    "type": "heavy",
-    "image": "metropolis",
-    "control": "shuffle",
-    "ornament": "clock",
-    "brand": "Flora-2.0",
-    "title": "Tow-Away Bloom",
-    "intro": "Press a token to dispatch.",
-    "items": [
-      {
-        "label": "Mossy Rose",
-        "result": "Served with water and hope."
-      },
-      {
-        "label": "Solarium Lily",
-        "result": "Dried, ready for dust."
-      },
-      {
-        "label": "Iron-Root Vase",
-        "result": "Planted in the red soil."
-      }
-    ]
-  },
-  {
-    "layout": "catalog",
-    "palette": "dusk",
-    "type": "terminal",
-    "image": "crystal",
-    "control": "dial",
-    "ornament": "signal",
-    "brand": "ORION-ONE",
-    "title": "Select Your Companion",
-    "intro": "Your satellite vessel awaits a new crew.",
-    "items": [
-      {
-        "label": "The Chrono-Hound",
-        "result": "It purrs with data from the future."
-      },
-      {
-        "label": "The Gravity-Stitch",
-        "result": "You feel heavier, but smarter."
-      },
-      {
-        "label": "The Nebula-Whisker",
-        "result": "Space grows softer under your tail."
-      }
-    ]
-  },
-  {
-    "layout": "panorama",
-    "palette": "porcelain",
-    "type": "italic",
-    "image": "botanical",
-    "control": "steps",
-    "ornament": "coordinates",
-    "brand": "Noir & Gaze",
-    "title": "Order the Impossible",
-    "intro": "Tap below to summon reality.",
-    "items": [
-      {
-        "label": "Giant Sunbeam",
-        "result": "It pours light into your pocket."
-      },
-      {
-        "label": "Floating Chair",
-        "result": "Lifted off the ground with joy."
-      },
-      {
-        "label": "Broken Clock",
-        "result": "Runs backward in your watch."
-      }
-    ]
-  },
-  {
-    "layout": "directory",
-    "palette": "ultraviolet",
-    "type": "grotesk",
-    "image": "vortex",
-    "control": "switches",
-    "ornament": "ticker",
-    "brand": "ApexVault",
-    "title": "The City of Choice",
-    "intro": "Select a moment and navigate the vortex.",
-    "items": [
-      {
-        "label": "The Fog",
-        "result": "A dense, suffocating blanket settles on you."
-      },
-      {
-        "label": "The Wall",
-        "result": "A towering barrier rises into your path."
-      },
-      {
-        "label": "The Gate",
-        "result": "A heavy lock closes across your exit route."
-      }
-    ]
-  },
-  {
-    "layout": "journal",
-    "palette": "lichen",
-    "type": "heavy",
-    "image": "tides",
-    "control": "tabs",
-    "ornament": "barcode",
-    "brand": "Tidaltown Council",
-    "title": "Crisis Check",
-    "intro": "We're feeling a little low and ready to vote on what we do next!",
-    "items": [
-      {
-        "label": "Flood the streets",
-        "result": "The town wakes up with water everywhere!"
-      },
-      {
-        "label": "Banish the fog",
-        "result": "A sun breaks through, but it's too late."
-      },
-      {
-        "label": "Plant new roots",
-        "result": "Trees sprout, but they're not strong enough.}"
-      }
-    ]
+    }
   }
 ];
