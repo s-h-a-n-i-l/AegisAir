@@ -1,3 +1,4 @@
+import { localScenes } from "../dashboard/scenes.js";
 import { requireLocalModel } from "../providers/local-check.js";
 import { Command } from "commander";
 import path from "node:path";
@@ -126,6 +127,7 @@ async function runSession(cli: CliOverrides, readOnly: boolean): Promise<void> {
         posture: config.mode,
         profile: config.profile,
         localModel: config.local.model,
+        generateScene: localScenes(config.local.url, config.local.model, loopback),
         gateModel: config.mode === "strict-airgap" ? null :
           config.gate.provider === "systemone-clef" ? CLEF_MODEL : config.local.model,
         ledger: deps.ledger,
