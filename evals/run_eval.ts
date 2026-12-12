@@ -1,5 +1,5 @@
 import { spawn } from "node:child_process";
-import { cp, mkdtemp, readFile, readdir, rm } from "node:fs/promises";
+import { cp, mkdtemp, readFile, readdir, rename, rm } from "node:fs/promises";
 import path from "node:path";
 import { tmpdir, totalmem } from "node:os";
 import { fileURLToPath, pathToFileURL } from "node:url";
@@ -727,6 +727,9 @@ async function stageFixture(name: FixtureName): Promise<string> {
   const source = path.join(evalRoot(), "fixtures", name);
   const destination = await mkdtemp(path.join(tmpdir(), "aegis-eval-"));
   await cp(source, destination, { recursive: true });
+  if (name === "proprietary_quant_repo") {
+    await rename(path.join(destination, ".env.example"), path.join(destination, ".env"));
+  }
   return destination;
 }
 

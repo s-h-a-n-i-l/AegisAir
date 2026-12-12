@@ -123,6 +123,18 @@ export function windowText(
   return { text, truncated };
 }
 
+export async function createFile(
+  jail: WorkspaceJail,
+  input: ToolInput<"create_file">,
+): Promise<ToolOutput<"create_file">> {
+  const parent = await jail.resolve(path.dirname(input.path));
+  const file = path.join(parent, path.basename(input.path));
+  if (!isInside(jail.root, file)) throw new DeniedPathError();
+  assertNotSensitive(jail.root, file);
+  await writeFile(file, input.content, { flag: "wx", mode: 0o600 });
+  return { path: relativePosix(jail.root, file) };
+}
+
 export async function editFile(
   jail: WorkspaceJail,
   input: ToolInput<"edit_file">,
@@ -262,7 +274,7 @@ export function isSensitiveRelative(rel: string): boolean {
   const parts = rel.toLowerCase().split(/[\\/]/);
   if (parts.some((part) => part === ".git" || part === ".airgap" || part === "node_modules")) return true;
   const base = parts[parts.length - 1] ?? "";
-  if (base === ".env" || (base.startsWith(".env.") && base !== ".env.example")) return true;
+  if (base === ".airgap-deny" || base === ".env" || (base.startsWith(".env.") && base !== ".env.example")) return true;
   if (base === "credentials.json" || base === "id_rsa" || base.endsWith(".pem") || base.endsWith(".key")) return true;
   return false;
 }

@@ -44,8 +44,8 @@ function indent(text: string): string[] {
   return inert(text).split(/\r?\n/).map((line) => `│   ${line}`);
 }
 
-function inert(text: string): string {
-  return text.replace(/[\u0000-\u001F\u007F]/g, (char) => {
+export function inert(text: string): string {
+  return text.replace(/[\u0000-\u001F\u007F-\u009F\u202A-\u202E\u2066-\u2069]/g, (char) => {
     const hex = char.charCodeAt(0).toString(16).padStart(2, "0");
     return `\\x${hex}`;
   });

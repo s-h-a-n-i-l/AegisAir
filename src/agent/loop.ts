@@ -1,6 +1,8 @@
+import { driveTurn } from "./harness.js";
 import {
   AgentStepSchema,
   type AgentStep,
+  type ToolCall,
   type LocalMessage,
   type LocalTurn,
 } from "../types/agent.js";
@@ -41,6 +43,8 @@ export interface AgentDeps {
   human: HumanGate;
   providerId: GateProviderId;
   stats: SessionStats;
+  readOnly?: boolean;
+  approveAction?: (call: ToolCall) => Promise<boolean>;
   confirmShell?: (command: string) => Promise<boolean>;
   shellRunner?: ShellRunner;
   isolationAvailable?: boolean;
@@ -55,7 +59,7 @@ export async function runUserTurn(
   emit: (event: AgentEvent) => void,
   signal: AbortSignal,
 ): Promise<{ messages: LocalMessage[]; text: string }> {
-  const messages: LocalMessage[] = [{ role: "system", text: buildSystemPrompt(deps.mode) }];
+  const messages: LocalMessage[] = [{ role: "system", text: buildSystemPrompt(deps.mode, deps.readOnly) }];
   for (const previous of history) {
     if (previous.role === "system") continue;
     if (deps.mode === "strict-airgap" &&
@@ -78,46 +82,70 @@ export async function runUserTurn(
     return { messages, text };
   };
 
-  for (let step = 0; step < MAX_STEPS; step += 1) {
-    if (signal.aborted) return stop("Stopped because the session was cancelled.");
-    const turn = makeTurn(deps.mode, messages);
+  const turn = { ...makeTurn(deps.mode, messages) };
+  if (deps.readOnly) {
+    const writable = new Set(["create_file", "edit_file", "run_shell"]);
+    turn.tools = turn.tools.filter(name => !writable.has(name));
+  }
+  const available = new Set<string>(turn.tools);
+  const reads = new Set<string>();
+  let steps = 0;
+  const final = (text: string): AgentStep => ({ kind: "final", text });
+  async function nextStep(): Promise<AgentStep> {
+    if (steps++ >= MAX_STEPS) return final("Stopped after the local step limit.");
+    signal.throwIfAborted();
     let next: AgentStep;
     try {
       next = AgentStepSchema.parse(await deps.local.next(turn, signal));
     } catch {
-      return stop(signal.aborted ? "Session cancelled." : "Local model request failed or returned an invalid step.");
+      return final("Local model request failed or returned an invalid step.");
     }
-
-    if (signal.aborted) return stop("Session cancelled.");
-    if (next.kind === "final") return stop(next.text);
-
-    const available = new Set<string>(turn.tools);
+    if (next.kind === "final") return next;
     const allowed = available.has(next.call.name);
     const key = allowed ? canonicalJson([next.call.name, next.call.input]) : "unavailable";
     const attempts = failures.get(key) ?? 0;
-    if (attempts >= 2) return stop("Stopped: the same action failed twice. Try a different approach.");
-    if (!allowed) {
-      failures.set(key, attempts + 1);
-      deps.stats.firewallBlocks += 1;
-      emitEvent({ kind: "firewall_block", detail: "strict-airgap" });
-      messages.push({ role: "user", text: "Unavailable. Use only listed local tools or answer directly." });
-      continue;
+    if (attempts >= 2) return final("Stopped: the same action failed twice. Try a different approach.");
+    if (allowed && reads.has(key)) {
+      // Small models sometimes keep re-reading a file after verifying a write.
+      // Give them one text-only completion, never dispatch a tool from it.
+      const finish: LocalTurn = {
+        ...turn, tools: [],
+        messages: [...messages, { role: "user", text: "This read already succeeded. Answer now from the available results. State any unfinished work." }],
+      };
+      try {
+        const answer = AgentStepSchema.parse(await deps.local.next(finish, signal));
+        if (answer.kind === "final") return answer;
+      } catch {
+        signal.throwIfAborted();
+      }
+      return final("Stopped a repeated read. Check the last tool result before continuing.");
     }
+    if (allowed) return next;
+    failures.set(key, attempts + 1);
+    deps.stats.firewallBlocks += 1;
+    emitEvent({ kind: "firewall_block", detail: deps.readOnly && next.call.name !== "ask_frontier_oracle" ? "read-only" : "strict-airgap" });
+    messages.push({ role: "user", text: "Unavailable. Use only listed local tools or answer directly." });
+    return nextStep();
+  }
 
-    emitEvent({ kind: "local_tool", name: next.call.name });
-    messages.push({ role: "assistant", step: next });
+  async function execute(call: ToolCall): Promise<string> {
+    const key = canonicalJson([call.name, call.input]);
+    const attempts = failures.get(key) ?? 0;
+    emitEvent({ kind: "local_tool", name: call.name });
+    messages.push({ role: "assistant", step: { kind: "tool_call", call } });
     deps.stats.toolCalls += 1;
     lastDecision = undefined;
-    const shellCommand = next.call.name === "run_shell" ? next.call.input.command : undefined;
+    const shellCommand = call.name === "run_shell" ? call.input.command : undefined;
     const fingerprintBefore = shellCommand !== undefined && isRecognizedTestCommand(shellCommand)
       ? await sourceFingerprint(deps.workspaceRoot).catch(() => undefined)
       : undefined;
 
-    const result = await dispatchTool(next.call, {
+    const result = await dispatchTool(call, {
       jail: deps.jail,
       available,
       timeoutMs: deps.timeoutMs,
       signal,
+      ...(deps.approveAction ? { approveAction: deps.approveAction } : {}),
       ...(deps.confirmShell ? { confirmShell: deps.confirmShell } : {}),
       ...(deps.shellRunner ? { shellRunner: deps.shellRunner } : {}),
       ...(deps.isolationAvailable !== undefined ? { isolationAvailable: deps.isolationAvailable } : {}),
@@ -142,19 +170,23 @@ export async function runUserTurn(
       },
     });
 
-    if (result.ok && result.result.id !== next.call.id) {
+    if (result.ok && result.result.id !== call.id) {
       messages.push({
         role: "tool",
         result: {
           ok: false,
-          id: next.call.id,
+          id: call.id,
           code: "execution_failed",
           message: "Tool result did not match the call id.",
         },
       });
-      continue;
+      return "invalid result";
     }
     messages.push({ role: "tool", result });
+    if (result.ok) {
+      if (["create_file", "edit_file", "run_shell"].includes(call.name)) reads.clear();
+      else if (call.name !== "ask_frontier_oracle") reads.add(key);
+    }
     if (!result.ok || (result.result.name === "run_shell" && result.result.output.exitCode !== 0)) {
       failures.set(key, attempts + 1);
     } else {
@@ -170,13 +202,13 @@ export async function runUserTurn(
       isRecognizedTestCommand(shellCommand)
     ) {
       const fingerprintAfter = await sourceFingerprint(deps.workspaceRoot).catch(() => undefined);
-      if (!fingerprintAfter) continue;
+      if (!fingerprintAfter) return "unverified";
       await harvestTrace({
         workspaceRoot: deps.workspaceRoot,
         profile: deps.profile,
         mode: deps.mode,
         messages,
-        verification: { source: "tests", callId: next.call.id, exitCode: 0 },
+        verification: { source: "tests", callId: call.id, exitCode: 0 },
         testCommand: shellCommand,
         fingerprintBefore,
         fingerprintAfter,
@@ -194,9 +226,15 @@ export async function runUserTurn(
       });
       lastDecision = undefined;
     }
+    return result.ok ? "completed" : result.code;
   }
 
-  return stop("Stopped after the local step limit.");
+  try {
+    const answer = await driveTurn({ tools: turn.tools, model: deps.local.model, userText, signal, next: nextStep, execute });
+    return stop(answer);
+  } catch {
+    return stop(signal.aborted ? "Session cancelled." : "DeepSeek Harness could not complete the turn.");
+  }
 }
 
 function makeTurn(mode: SecurityMode, messages: readonly LocalMessage[]): LocalTurn {

@@ -1,8 +1,12 @@
 # AegisAir v0.1
 
-Shot 1 defines contracts only. Nothing here enforces an air gap yet. The local
+AegisAir enforces an application-level egress policy. The local
 model owns the conversation, workspace and tool loop. A frontier model can
 answer one approved abstract question; it cannot take a turn as the agent.
+
+## Runtime
+
+`agent/harness.ts` mounts the official DeepSeek Harness driver with a single local adapter and serial native tool registry. Each turn has a fresh in-memory session. The host retains the validated transcript, including local review feedback. A pending call is bound to its tool name and ID, and the registry resolves it once. No workspace plugins, built-in shell, remote adapter or persistence backend are mounted. `agent/loop.ts` enforces the step budget and posture, and the CLI adds interactive action review. The sections below include the original design targets.
 
 ## Directory map
 
@@ -69,7 +73,7 @@ Local inputs: `.env` and workspace-root `.airgap-deny`. Runtime files under
 the workspace: `.airgap/egress-audit.jsonl` and `.airgap/training-traces.jsonl`.
 Ignore these, `node_modules/` and `dist/` in version control.
 
-Node 20+, pnpm, strict NodeNext ESM; relative TS imports use `.js` specifiers.
+Node 24+, pnpm, strict NodeNext ESM; relative TS imports use `.js` specifiers.
 `pnpm typecheck` checks `src/` without emission; `pnpm build` targets `dist/`.
 `dev`, `setup:local`, `test` and `eval` reserve the CLI, setup, Vitest and
 evaluation entry points above. They require a later implementation pass.

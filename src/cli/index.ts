@@ -1,3 +1,4 @@
+import { requireLocalModel } from "../providers/local-check.js";
 import { Command } from "commander";
 import path from "node:path";
 import { totalmem } from "node:os";
@@ -29,6 +30,7 @@ export async function main(argv: string[] = process.argv): Promise<void> {
     .option("-w, --workspace <path>", "workspace root")
     .option("--posture <mode>", "strict-airgap | virtual-airgap | hybrid-auto")
     .option("--mode <mode>", "alias of --posture")
+    .option("--read-only", "disable file changes and shell commands")
     .option("--offline", "force strict-airgap")
     .option("--profile <name>", "hardware profile")
     .option("--auto-approve-safe", "approve after both machine checks")
@@ -42,7 +44,7 @@ export async function main(argv: string[] = process.argv): Promise<void> {
     .option("--oracle-model <model>")
     .option("--timeout-ms <ms>")
     .action(async (opts: Record<string, unknown>) => {
-      await runSession(cliFrom(opts));
+      await runSession(cliFrom(opts), opts["readOnly"] === true);
     });
   await program.parseAsync(argv);
 }
@@ -98,7 +100,7 @@ function cliFrom(opts: Record<string, unknown>): CliOverrides {
   return cli;
 }
 
-async function runSession(cli: CliOverrides): Promise<void> {
+async function runSession(cli: CliOverrides, readOnly: boolean): Promise<void> {
   // A fresh laptop has no Oracle configured. Require operator opt-in to online modes.
   if (!cli.posture && !cli.mode && !cli.autoApproveSafe && !cli.oracleUrl &&
       !process.env["AEGISAIR_MODE"] && !process.env["AEGISAIR_ORACLE_URL"]) {
@@ -114,6 +116,7 @@ async function runSession(cli: CliOverrides): Promise<void> {
     process.exitCode = 1;
     return;
   }
+  await requireLocalModel(config.local.url, config.local.model, loopback, config.timeoutMs);
   const stats = emptyStats();
   let dashboard: DashboardHandle | undefined;
   const deps = await buildDeps(config, loopback, stats, event => dashboard?.publish(event));
@@ -132,7 +135,7 @@ async function runSession(cli: CliOverrides): Promise<void> {
     : undefined;
   if (dashboard) process.stdout.write(`inspector http://127.0.0.1:${dashboard.port}/\n`);
   try {
-    await runRepl(deps);
+    await runRepl({ ...deps, readOnly });
   } finally {
     if (dashboard) await dashboard.close();
   }

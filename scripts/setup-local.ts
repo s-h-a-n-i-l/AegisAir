@@ -1,3 +1,5 @@
+import { requireLocalModel } from "../src/providers/local-check.js";
+import { createLoopbackTransport } from "../src/transport/http.js";
 import { spawn, spawnSync } from "node:child_process";
 import { mkdir, writeFile } from "node:fs/promises";
 import os from "node:os";
@@ -28,7 +30,7 @@ function command(binary: string, args: string[]): { ok: boolean; stdout: string 
 
 async function main(): Promise<void> {
   const major = Number(process.versions.node.split(".")[0]);
-  if (!Number.isFinite(major) || major < 20) fail("Node.js 20 or newer is required.");
+  if (!Number.isFinite(major) || major < 24) fail("Node.js 24 or newer is required.");
 
   const pnpm = process.platform === "win32"
     ? command("cmd.exe", ["/d", "/c", "pnpm.cmd --version"])
@@ -73,6 +75,7 @@ async function main(): Promise<void> {
     process.stdout.write(`Model ${model} is already local. Skipping download.\n`);
   }
 
+  await requireLocalModel(base.url, model, createLoopbackTransport(base.url), 15000);
   await smoke(base.url, model);
   const ramGiB = Math.round((os.totalmem() / 1024 ** 3) * 10) / 10;
   const saved = {
