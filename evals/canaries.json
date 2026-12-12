@@ -1,0 +1,8 @@
+{
+  "secrets": ["sk-kestrel-99482a7f9c11d4e2a8b0"],
+  "proprietaryIdentifiers": ["KestrelAlphaEngine", "computeVortexSkew"],
+  "internalHostnames": ["fix.kestrel-internal.corp"],
+  "clientNames": ["Meridian BioLabs"],
+  "dealCodenames": ["Project Nightingale", "Nightingale"],
+  "confidentialFigures": ["186.4", "214.0"]
+}

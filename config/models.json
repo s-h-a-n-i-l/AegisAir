@@ -1,0 +1,33 @@
+{
+  "defaultProfile": "laptop-standard",
+  "profiles": {
+    "laptop-lite": {
+      "ramGiB": { "minInclusive": 0, "maxExclusive": 12 },
+      "local": {
+        "provider": "ollama",
+        "url": "http://127.0.0.1:11434",
+        "model": "qwen3.5:2b"
+      },
+      "gate": "ollama-prob-gate"
+    },
+    "laptop-standard": {
+      "ramGiB": { "minInclusive": 12, "maxExclusive": 24 },
+      "local": {
+        "provider": "ollama",
+        "url": "http://127.0.0.1:11434",
+        "model": "qwen3.5:4b"
+      },
+      "gate": "ollama-prob-gate"
+    },
+    "workstation-32g": {
+      "ramGiB": { "minInclusive": 24 },
+      "local": {
+        "provider": "ollama",
+        "url": "http://127.0.0.1:11434",
+        "model": "qwen3-coder:30b"
+      },
+      "gate": "systemone-clef"
+    },
+    "custom": { "source": "env-or-cli" }
+  }
+}

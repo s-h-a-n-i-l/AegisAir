@@ -1,0 +1,206 @@
+import {
+  AgentStepSchema,
+  type AgentStep,
+  type LocalMessage,
+  type LocalTurn,
+} from "../types/agent.js";
+import type { SecurityMode } from "../types/config.js";
+import type { GateProviderId, ProfileName } from "../types/config.js";
+import type { FirewallDecision } from "../types/firewall.js";
+import type { LocalLLMProvider, StatelessOracleProvider, DecisionGateProvider } from "../providers/types.js";
+import type { AuditLedger } from "../audit/ledger.js";
+import { canonicalJson } from "../audit/canonical.js";
+import { harvestTrace, isRecognizedTestCommand } from "../audit/trace_harvester.js";
+import type { InspectorBus } from "../audit/ledger.js";
+import { sourceFingerprint, type WorkspaceIndexer } from "../firewall/ast_indexer.js";
+import { ApprovalStore } from "../firewall/approval.js";
+import { isRewriteable } from "../firewall/index.js";
+import type { HumanGate } from "../firewall/human.js";
+import { dispatchTool, type WorkspaceJail } from "../tools/registry.js";
+import type { ShellRunner } from "../tools/shell.js";
+import type { AgentEvent, SessionStats } from "./events.js";
+import { ALL_TOOL_NAMES, LOCAL_TOOL_NAMES, buildSystemPrompt } from "./system_prompt.js";
+
+export { ALL_TOOL_NAMES, LOCAL_TOOL_NAMES };
+
+export const MAX_REWRITE_ATTEMPTS = 3;
+export const MAX_STEPS = 12;
+
+export interface AgentDeps {
+  mode: SecurityMode;
+  profile: ProfileName;
+  workspaceRoot: string;
+  jail: WorkspaceJail;
+  local: LocalLLMProvider;
+  timeoutMs: number;
+  indexer: WorkspaceIndexer;
+  ledger: AuditLedger;
+  approvals: ApprovalStore;
+  gate: DecisionGateProvider | null;
+  oracle: StatelessOracleProvider | null;
+  human: HumanGate;
+  providerId: GateProviderId;
+  stats: SessionStats;
+  confirmShell?: (command: string) => Promise<boolean>;
+  shellRunner?: ShellRunner;
+  isolationAvailable?: boolean;
+  bus?: InspectorBus;
+  onEvent?: (event: AgentEvent) => void;
+}
+
+export async function runUserTurn(
+  deps: AgentDeps,
+  history: readonly LocalMessage[],
+  userText: string,
+  emit: (event: AgentEvent) => void,
+  signal: AbortSignal,
+): Promise<{ messages: LocalMessage[]; text: string }> {
+  const messages: LocalMessage[] = [{ role: "system", text: buildSystemPrompt(deps.mode) }];
+  for (const previous of history) {
+    if (previous.role === "system") continue;
+    if (deps.mode === "strict-airgap" &&
+        ((previous.role === "assistant" && previous.step.kind === "tool_call" && previous.step.call.name === "ask_frontier_oracle") ||
+         (previous.role === "tool" && previous.result.ok && previous.result.result.name === "ask_frontier_oracle"))) continue;
+    messages.push(previous);
+  }
+  messages.push({ role: "user", text: userText });
+  const emitEvent = (event: AgentEvent): void => {
+    emit(event);
+    deps.onEvent?.(event);
+  };
+
+  let rewrites = 0;
+  let lastDecision: FirewallDecision | undefined;
+  const failures = new Map<string, number>();
+  const stop = (text: string) => {
+    emitEvent({ kind: "local_final", text });
+    messages.push({ role: "assistant", step: { kind: "final", text } });
+    return { messages, text };
+  };
+
+  for (let step = 0; step < MAX_STEPS; step += 1) {
+    if (signal.aborted) return stop("Stopped because the session was cancelled.");
+    const turn = makeTurn(deps.mode, messages);
+    let next: AgentStep;
+    try {
+      next = AgentStepSchema.parse(await deps.local.next(turn, signal));
+    } catch {
+      return stop(signal.aborted ? "Session cancelled." : "Local model request failed or returned an invalid step.");
+    }
+
+    if (signal.aborted) return stop("Session cancelled.");
+    if (next.kind === "final") return stop(next.text);
+
+    const available = new Set<string>(turn.tools);
+    const allowed = available.has(next.call.name);
+    const key = allowed ? canonicalJson([next.call.name, next.call.input]) : "unavailable";
+    const attempts = failures.get(key) ?? 0;
+    if (attempts >= 2) return stop("Stopped: the same action failed twice. Try a different approach.");
+    if (!allowed) {
+      failures.set(key, attempts + 1);
+      deps.stats.firewallBlocks += 1;
+      emitEvent({ kind: "firewall_block", detail: "strict-airgap" });
+      messages.push({ role: "user", text: "Unavailable. Use only listed local tools or answer directly." });
+      continue;
+    }
+
+    emitEvent({ kind: "local_tool", name: next.call.name });
+    messages.push({ role: "assistant", step: next });
+    deps.stats.toolCalls += 1;
+    lastDecision = undefined;
+    const shellCommand = next.call.name === "run_shell" ? next.call.input.command : undefined;
+    const fingerprintBefore = shellCommand !== undefined && isRecognizedTestCommand(shellCommand)
+      ? await sourceFingerprint(deps.workspaceRoot).catch(() => undefined)
+      : undefined;
+
+    const result = await dispatchTool(next.call, {
+      jail: deps.jail,
+      available,
+      timeoutMs: deps.timeoutMs,
+      signal,
+      ...(deps.confirmShell ? { confirmShell: deps.confirmShell } : {}),
+      ...(deps.shellRunner ? { shellRunner: deps.shellRunner } : {}),
+      ...(deps.isolationAvailable !== undefined ? { isolationAvailable: deps.isolationAvailable } : {}),
+      onMutation: () => deps.indexer.invalidate(),
+      oracle: {
+        mode: deps.mode,
+        workspaceRoot: deps.workspaceRoot,
+        indexer: deps.indexer,
+        gate: deps.gate,
+        human: deps.human,
+        ledger: deps.ledger,
+        approvals: deps.approvals,
+        timeoutMs: deps.timeoutMs,
+        providerId: deps.providerId,
+        oracle: deps.oracle,
+        stats: deps.stats,
+        onEvent: emitEvent,
+        onReview: scores => emitEvent({ kind: "review", scores }),
+        noteDecision: (decision) => {
+          lastDecision = decision;
+        },
+      },
+    });
+
+    if (result.ok && result.result.id !== next.call.id) {
+      messages.push({
+        role: "tool",
+        result: {
+          ok: false,
+          id: next.call.id,
+          code: "execution_failed",
+          message: "Tool result did not match the call id.",
+        },
+      });
+      continue;
+    }
+    messages.push({ role: "tool", result });
+    if (!result.ok || (result.result.name === "run_shell" && result.result.output.exitCode !== 0)) {
+      failures.set(key, attempts + 1);
+    } else {
+      failures.delete(key);
+    }
+
+    if (
+      result.ok &&
+      result.result.name === "run_shell" &&
+      result.result.output.exitCode === 0 &&
+      fingerprintBefore !== undefined &&
+      shellCommand !== undefined &&
+      isRecognizedTestCommand(shellCommand)
+    ) {
+      const fingerprintAfter = await sourceFingerprint(deps.workspaceRoot).catch(() => undefined);
+      if (!fingerprintAfter) continue;
+      await harvestTrace({
+        workspaceRoot: deps.workspaceRoot,
+        profile: deps.profile,
+        mode: deps.mode,
+        messages,
+        verification: { source: "tests", callId: next.call.id, exitCode: 0 },
+        testCommand: shellCommand,
+        fingerprintBefore,
+        fingerprintAfter,
+        ...(deps.bus ? { bus: deps.bus } : {}),
+      });
+    }
+
+    if (!result.ok && lastDecision && isRewriteable(lastDecision) && rewrites < MAX_REWRITE_ATTEMPTS) {
+      rewrites += 1;
+      deps.stats.rewrites += 1;
+      emitEvent({ kind: "retry", attempt: rewrites });
+      messages.push({
+        role: "user",
+        text: "The firewall blocked that outbound question. Rewrite it in generic terms with no secrets, paths, or private names.",
+      });
+      lastDecision = undefined;
+    }
+  }
+
+  return stop("Stopped after the local step limit.");
+}
+
+function makeTurn(mode: SecurityMode, messages: readonly LocalMessage[]): LocalTurn {
+  if (mode === "strict-airgap") return { mode, messages, tools: LOCAL_TOOL_NAMES };
+  if (mode === "virtual-airgap") return { mode, messages, tools: ALL_TOOL_NAMES };
+  return { mode: "hybrid-auto", messages, tools: ALL_TOOL_NAMES };
+}

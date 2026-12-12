@@ -1,0 +1,5 @@
+# Copy to .airgap-deny in the workspace root. One literal term per line.
+# Use internal project names, customer names, tickers, and private domains.
+Example Project Codename
+Fictional Client Ltd
+internal.example.invalid
