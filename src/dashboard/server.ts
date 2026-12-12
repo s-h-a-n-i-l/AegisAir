@@ -35,7 +35,7 @@ export async function startDashboard(
 ): Promise<DashboardHandle> {
   const page = await readInspectorPage();
   const assets = new Map<string, string>();
-  for (const file of ["gallery.html", "gallery.js", "sculpture.js", "gallery.css"]) {
+  for (const file of ["gallery.html", "gallery.js", "art.js", "reserve.js", "gallery.css"]) {
     assets.set("/" + file, await readFile(new URL("./public/" + file, import.meta.url), "utf8"));
   }
   for (const file of ["three.module.js", "three.core.js"]) {
@@ -158,7 +158,7 @@ async function route(req: IncomingMessage, res: ServerResponse, deps: Routes): P
   res.setHeader("Cross-Origin-Resource-Policy", "same-origin");
   const match = /^\/api\/scene\/(\d{1,15})$/.exec(req.url ?? "");
   if (match && req.method === "POST") {
-    if (req.headers.origin !== `http://127.0.0.1:${port}` || req.headers["x-aegis-scene"] !== "1") {
+    if (req.headers.origin !== `http://127.0.0.1:${port}` || req.headers["x-aegis-site"] !== "1") {
       return sendText(res, 403, "forbidden");
     }
     return deps.scene(res, Number(match[1]));

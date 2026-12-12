@@ -5,14 +5,19 @@ import { emptyStats } from "../src/agent/events.js";
 import { tempDir } from "./helpers.js";
 
 const spec = {
-  form: "relay",
-  finish: "plum",
-  motion: "pulse",
-  detail: "ribbons",
-  title: "Signal",
-  caption: "Keep private data close.",
-  count: 8,
-  twist: 31,
+  layout: "console",
+  palette: "cherry",
+  type: "news",
+  image: "portal",
+  control: "keys",
+  ornament: "seal",
+  brand: "Nocturne",
+  title: "Dream delivery",
+  intro: "Select a night.",
+  items: [
+    { label: "Tuesday", result: "A letter arrives." },
+    { label: "Friday", result: "The moon stays up." },
+  ],
 } as const;
 
 it("only accepts bounded scene data from a tool-free local request", async () => {
@@ -26,9 +31,9 @@ it("only accepts bounded scene data from a tool-free local request", async () =>
       return { status: 200, body: JSON.stringify({ message: { content: JSON.stringify(data) } }) };
     })(37, new AbortController().signal);
   await expect(generate(spec)).resolves.toEqual(spec);
-  await expect(generate({ ...spec, count: 100000 })).rejects.toThrow();
+  await expect(generate({ ...spec, items: [] })).rejects.toThrow();
   await expect(generate({ ...spec, code: "arbitrary" })).rejects.toThrow();
-  await expect(generate({ ...spec, form: "invalid" })).rejects.toThrow();
+  await expect(generate({ ...spec, layout: "invalid" })).rejects.toThrow();
 });
 
 it("serves local assets and limits generation to one same-origin request at a time", async () => {
@@ -56,7 +61,7 @@ it("serves local assets and limits generation to one same-origin request at a ti
   const post = (id: string, from = origin) =>
     fetch(origin + "/api/scene/" + id, {
       method: "POST",
-      headers: { origin: from, "X-Aegis-Scene": "1" },
+      headers: { origin: from, "X-Aegis-Site": "1" },
     });
   try {
     expect(await (await fetch(origin)).text()).toContain("gallery.js");

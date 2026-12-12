@@ -3,45 +3,26 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width,initial-scale=1" />
-    <title>AegisAir · Kinetic archive</title>
+    <title>AegisAir · Dream web</title>
     <link rel="stylesheet" href="/gallery.css" />
     <script type="module" src="/gallery.js"></script>
   </head>
   <body>
-    <canvas id="world" aria-hidden="true"></canvas>
-    <header>
-      <strong
-        ><svg viewBox="0 0 34 32" width="32" aria-hidden="true">
-          <path d="M0 30 14 2h7L7 30zm11 0 12-24 11 24h-8l-3-8-4 8z" /></svg
-        >AegisAir</strong
-      >
-      <div class="status"><i></i><span id="posture">Connecting</span></div>
-      <button id="inspect">Live inspector <span>↗</span></button>
-    </header>
-    <main>
-      <aside>
-        <div class="label">Kinetic archive &nbsp; / &nbsp; <span id="number">0001</span></div>
-        <h1 id="title">Air Lock</h1>
-        <p id="caption">A revolving seal surrounds a quiet core.</p>
-        <div class="label source" id="source" role="status">Preparing local model</div>
-      </aside>
-      <div class="spec label"><span id="form"></span><span id="parts"></span></div>
-      <div class="controls">
-        <button id="previous" aria-label="Previous sculpture">↑</button
-        ><button id="next" aria-label="Next sculpture">↓</button
-        ><button id="pause" aria-label="Pause motion" aria-pressed="false">Ⅱ</button>
+    <main aria-label="Infinite fictional websites"></main>
+    <div id="edge" role="status">Dreaming up another website…</div>
+    <nav aria-label="AegisAir controls">
+      <button id="menu" aria-expanded="false" aria-controls="settings">
+        <i></i> <span>AegisAir · Fiction</span> <b>∿</b>
+      </button>
+      <div id="settings" hidden>
+        <strong>Dream web</strong>
+        <p>Fictional sites by your local model. All interactions stay on this page.</p>
+        <small id="state"></small>
+        <button id="next">Jump to next site ↓</button>
+        <button id="motion">Pause motion</button>
+        <button id="reload">New universe ↻</button>
+        <a href="/inspector" target="_blank" rel="noopener">Live inspector ↗</a>
       </div>
-    </main>
-    <footer>
-      <div><span class="label">Local model</span><b id="model">—</b></div>
-      <div><span class="label">Tool calls</span><b id="calls">—</b></div>
-      <div><span class="label">Firewall blocks</span><b id="blocks">—</b></div>
-      <div><span class="label">Oracle calls</span><b id="oracle">—</b></div>
-      <span class="label hint">Scroll to explore ↓</span>
-    </footer>
-    <dialog>
-      <button id="close">← Back to archive</button
-      ><iframe title="AegisAir session inspector" src="/inspector"></iframe>
-    </dialog>
+    </nav>
   </body>
 </html>

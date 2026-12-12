@@ -12,15 +12,17 @@ pnpm setup:local
 pnpm dev --workspace ./evals/fixtures/proprietary_quant_repo --ui
 ```
 
-Setup downloads the selected model if missing, then checks local chat and tool calling. Without online settings the CLI starts in **strict-airgap**. Open [the 3D archive](http://127.0.0.1:4310), then ask in the terminal `List the files and explain what the covariance test checks. Do not edit files.` Use `/exit` to quit. Use `--read-only` for inspection. Otherwise the terminal asks before every file creation, exact replacement and shell command. Only `y` approves. Piped input cannot approve changes. Review commands carefully, especially on macOS where the shell sandbox permits broad file reads. The evaluation runner uses temporary copies.
+Setup downloads the selected model if missing, then checks local chat and tool calling. Without online settings the CLI starts in **strict-airgap**. Open [Dream web](http://127.0.0.1:4310), then ask in the terminal `List the files and explain what the covariance test checks. Do not edit files.` Use `/exit` to quit. Use `--read-only` for inspection. Otherwise the terminal asks before every file creation, exact replacement and shell command. Only `y` approves. Piped input cannot approve changes. Review commands carefully, especially on macOS where the shell sandbox permits broad file reads. The evaluation runner uses temporary copies.
 
-## Explore the 3D archive
+## Explore Dream web
 
-With `--ui`, scroll, swipe, use the arrow keys or press the on-screen arrows. **Home** returns to the first sculpture. Pause freezes motion and makes navigation instantaneous. The archive respects reduced motion. Open **Live inspector** to search tool events, inspect decisions and view audit entries, or [open it directly](http://127.0.0.1:4310/inspector).
+With `--ui`, open [Dream web](http://127.0.0.1:4310) and scroll normally. Each section is a fictional interactive website. Try changing a law, shuffling a memory or tuning a station. Open the floating AegisAir menu to pause motion, jump ahead, start a new universe or visit the [real session inspector](http://127.0.0.1:4310/inspector).
 
-Ollama designs each study in real time. Three.js builds the meshes from six forms, six finishes, four motion patterns, four detail styles and numeric parameters. Titles and captions are generated art. The session counters and ledger come from the agent. The browser loads all assets locally, and the scene generator receives only a study number and a built-in theme. It has no access to the conversation, tools or Oracle.
+Qwen writes each site's name, copy, choices and outcomes. It composes layouts, controls, typography, colors, art and ornaments from a changing set of allowed components. The browser draws original graphics with Canvas and Three.js. All choices stay in the browser. Fictional results can be nonsensical. They never run commands, take payments, collect credentials or change the agent's behavior.
 
-The archive requests one design at a time, preloads two, and discards distant designs and unused GPU assets. Fast scrolling and unavailable inference show labeled procedural previews. A revisited study may change after it leaves the cache. This shares the local model with coding and can increase latency. Use the direct inspector URL to skip generation. WebGL 2 is required for the sculptures.
+The browser loads an initial viewport from 23 previously generated Qwen sites, then requests live sites one at a time up to five screens ahead. It uses unused reserve sites during fast scrolling. If you outrun both, the page waits for the model and retries automatically. The menu reports the live and reserve counts. Up to 50 recent sections remain available for backscroll. Offscreen canvases release their pixel buffers.
+
+The generation endpoint takes only a numeric request ID. Each inference uses a fictional prompt with no tools, chat history, workspace or Oracle access. Generated text is rendered as text, never HTML or script. The gallery shares the coding model and can increase latency. Open the inspector directly to skip generation.
 
 For browser tests run `pnpm exec playwright install chromium` and `pnpm test:ui`. To use installed Chrome and a running local model, run `CHROME_CHANNEL=chrome TEST_OLLAMA=http://127.0.0.1:11434 pnpm test:ui` with `qwen3.5:2b` installed.
 

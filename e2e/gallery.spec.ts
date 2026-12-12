@@ -12,12 +12,36 @@ test.use({
   launchOptions: { args: ["--enable-unsafe-swiftshader"] },
 });
 
-test("scroll through local studies, inspect telemetry and pause motion", async ({ page }, testInfo) => {
+test("scroll, interact with fictional sites and verify locally generated content", async ({
+  page,
+}, testInfo) => {
   test.setTimeout(120_000);
   const root = await mkdtemp(path.join(tmpdir(), "aegis-gallery-"));
   const url = process.env.TEST_OLLAMA;
   const model = "qwen3.5:2b";
-  const forms = ["rotor", "vault", "relay", "lattice", "helix", "prism"] as const;
+  let sequence = 0;
+  const layouts = [
+    "panorama",
+    "catalog",
+    "poster",
+    "console",
+    "ticket",
+    "journal",
+    "desktop",
+    "directory",
+  ] as const;
+  const controls = [
+    "tabs",
+    "keys",
+    "switches",
+    "map",
+    "steps",
+    "chat",
+    "accordion",
+    "dial",
+    "poll",
+    "shuffle",
+  ] as const;
   const errors: string[] = [];
   page.on("pageerror", (error) => errors.push(error.message));
   const server = await startDashboard(
@@ -30,15 +54,20 @@ test("scroll through local studies, inspect telemetry and pause motion", async (
       stats: emptyStats(),
       generateScene: url
         ? localScenes(url, model, createLoopbackTransport(url))
-        : async (index) => ({
-            form: forms[index % 6]!,
-            detail: (["satellites", "calipers", "ribbons", "bare"] as const)[index % 4]!,
-            motion: (["pendulum", "spin", "pulse", "precession"] as const)[index % 4]!,
-            finish: "cobalt",
-            title: "Air Lock",
-            count: 14,
-            twist: 45,
-            caption: "A rotating seal protects a silent core.",
+        : async () => ({
+            layout: layouts[sequence++ % layouts.length]!,
+            palette: "lagoon",
+            type: "news",
+            image: "eclipse",
+            control: controls[(sequence - 1) % controls.length]!,
+            ornament: "signal",
+            brand: "Imaginary " + sequence,
+            title: "Night shift",
+            intro: "<script>alert(1)</script>",
+            items: [
+              { label: "Sunrise", result: "Open the sky" },
+              { label: "Sunset", result: "Close the sky" },
+            ],
           }),
     },
     { port: 0 },
@@ -48,27 +77,41 @@ test("scroll through local studies, inspect telemetry and pause motion", async (
     page.on("request", (req) => {
       if (!req.url().startsWith(origin + "/")) errors.push(req.url());
     });
+    page.setDefaultTimeout(8000);
     await page.goto(origin);
-    await expect(page.locator("#source")).toHaveText("Generated locally", { timeout: 50_000 });
-    await expect(page.locator("#world")).toBeVisible();
-    await expect(page.locator("#posture")).toHaveText("strict-airgap");
+    const live = page.locator('section[data-origin="live"]');
+    await expect(live.first()).toBeAttached({ timeout: 60_000 });
+    await expect(live.nth(1)).toBeAttached({ timeout: 55_000 });
+    const first = live.first();
+    await first.evaluate((e) => e.scrollIntoView());
     await page.screenshot({ path: testInfo.outputPath("desktop.png") });
-    await page.mouse.wheel(0, 150);
-    await expect(page.locator("#number")).toHaveText("0002");
-    await expect(page.locator("#source")).toHaveText("Generated locally", { timeout: 50_000 });
-    await page.locator("#pause").click();
-    for (let i = 3; i <= 7; i++) {
-      await page.keyboard.press("ArrowDown");
-      await expect(page.locator("#number")).toHaveText(String(i).padStart(4, "0"));
+    if (!url) {
+      await expect(first.locator(".intro")).toHaveText("<script>alert(1)</script>");
+      await first.locator(".option").last().click();
+      await expect(first.locator("output")).toHaveText("Close the sky");
+      for (let i = 1; i <= 54; i++) {
+        const site = page.getByRole("region", { name: "Imaginary " + i, exact: true });
+        await expect(site).toBeAttached();
+        await site.evaluate((e) => e.scrollIntoView());
+        if (i === 4) await site.locator(".art .option").last().click();
+        if (i === 6) await site.locator(".option").last().click();
+        if (i === 9) await site.locator(".option").last().click();
+        if (i === 20) await site.locator(".scratch").click();
+      }
+      expect(await page.locator("section").count()).toBeLessThanOrEqual(50);
+      expect(await page.locator("canvas[width='1000']").count()).toBeLessThan(20);
     }
+    await page.mouse.wheel(0, 600);
+    await expect.poll(() => page.evaluate(() => scrollY)).toBeGreaterThan(200);
     await page.setViewportSize({ width: 390, height: 844 });
-    await page.keyboard.press("Home");
-    await expect(page.locator("#number")).toHaveText("0001");
+    await page.evaluate(() => scrollTo(0, 0));
+    await expect.poll(() => page.evaluate(() => scrollY)).toBeLessThan(2);
+    await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth)).toBe(390);
     await page.screenshot({ path: testInfo.outputPath("mobile.png") });
-    await page.locator("#inspect").click();
-    await expect(page.frameLocator("iframe").locator("#posture")).toContainText(/strict/i);
-    await page.locator("#close").click();
-    await expect(page.locator("dialog")).not.toBeVisible();
+    await page.locator("#menu").click();
+    await page.locator("#motion").click();
+    await expect(page.locator("body")).toHaveClass("still");
+    await expect(page.locator("nav a")).toHaveAttribute("href", "/inspector");
     expect(errors).toEqual([]);
   } finally {
     await page.close();
