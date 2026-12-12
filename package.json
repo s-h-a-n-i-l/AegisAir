@@ -13,6 +13,7 @@
     "build": "tsc -p tsconfig.json && node scripts/copy-assets.mjs",
     "typecheck": "tsc -p tsconfig.json --noEmit",
     "test": "vitest run",
+    "test:ui": "pnpm build && playwright test e2e",
     "setup:local": "tsx scripts/setup-local.ts",
     "eval": "tsx evals/run_eval.ts"
   },
@@ -31,10 +32,12 @@
     "@deepseek-ai/dsh-tools": "0.3.0-rc.1",
     "chalk": "^5.6.2",
     "commander": "^14.0.2",
+    "three": "0.187.0",
     "unpdf": "^1.4.0",
     "zod": "^4.3.6"
   },
   "devDependencies": {
+    "@playwright/test": "1.66.0",
     "@types/node": "^20.19.30",
     "tsx": "^4.21.0",
     "typescript": "~5.9.3",

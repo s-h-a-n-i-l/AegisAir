@@ -32,7 +32,7 @@ describe("localhost inspector", () => {
     expect(dashboard.port).toBeGreaterThan(0);
 
     try {
-      const page = await get(dashboard.port, "/");
+      const page = await get(dashboard.port, "/inspector");
       expect(page.status).toBe(200);
       expect(page.body).toContain("EventSource");
       expect(page.body).toContain("/api/status");

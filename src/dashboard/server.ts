@@ -1,3 +1,5 @@
+import { createRequire } from "node:module";
+import type { SceneGenerator } from "./scenes.js";
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from "node:http";
 import { readFile, readdir, stat } from "node:fs/promises";
 import path from "node:path";
@@ -18,6 +20,7 @@ export interface DashboardContext {
   ledger?: AuditLedger;
   oracleModel: string | null;
   stats: SessionStats;
+  generateScene?: SceneGenerator;
 }
 
 export interface DashboardHandle {
@@ -31,19 +34,49 @@ export async function startDashboard(
   options?: { port?: number },
 ): Promise<DashboardHandle> {
   const page = await readInspectorPage();
+  const assets = new Map<string, string>();
+  for (const file of ["gallery.html", "gallery.js", "sculpture.js", "gallery.css"]) {
+    assets.set("/" + file, await readFile(new URL("./public/" + file, import.meta.url), "utf8"));
+  }
+  for (const file of ["three.module.js", "three.core.js"]) {
+    assets.set(
+      "/" + file,
+      await readFile(path.join(path.dirname(createRequire(import.meta.url).resolve("three")), file), "utf8"),
+    );
+  }
+  const lifetime = new AbortController();
+  let busy = false;
+  async function scene(res: ServerResponse, index: number) {
+    if (!ctx.generateScene) return sendText(res, 503, "Local generation unavailable");
+    if (busy) return sendText(res, 429, "Model busy");
+    busy = true;
+    const controller = new AbortController();
+    res.once("close", () => controller.abort());
+    try {
+      const spec = await ctx.generateScene(index, AbortSignal.any([controller.signal, lifetime.signal]));
+      if (!res.destroyed) sendJson(res, 200, spec);
+    } catch {
+      if (!res.destroyed) sendText(res, 503, "Local generation unavailable");
+    } finally {
+      busy = false;
+    }
+  }
   const started = Date.now();
   const clients = new Set<ServerResponse>();
   const port = options?.port ?? 4310;
   let refresh = Promise.resolve();
   const refreshAudit = () => {
     if (!clients.size) return;
-    refresh = refresh.then(async () => {
-      const { verification, entries } = await readAudit(ctx);
-      const snapshot = { verification, entries: entries.slice(-100) };
-      for (const client of clients) writeSse(client, "audit", snapshot);
-    }).catch(() => {
-      for (const client of clients) writeSse(client, "audit", { verification: { valid: false }, entries: [] });
-    });
+    refresh = refresh
+      .then(async () => {
+        const { verification, entries } = await readAudit(ctx);
+        const snapshot = { verification, entries: entries.slice(-100) };
+        for (const client of clients) writeSse(client, "audit", snapshot);
+      })
+      .catch(() => {
+        for (const client of clients)
+          writeSse(client, "audit", { verification: { valid: false }, entries: [] });
+      });
   };
 
   const publish = (event: AgentEvent): void => {
@@ -60,6 +93,8 @@ export async function startDashboard(
   const server = createServer((req, res) => {
     void handle(req, res, {
       page,
+      assets,
+      scene,
       ctx,
       started,
       clients,
@@ -87,22 +122,25 @@ export async function startDashboard(
   return {
     port: boundPort(server),
     publish,
-    close: () => closeDashboard(server, clients, heartbeat),
+    close: () => {
+      lifetime.abort();
+      return closeDashboard(server, clients, heartbeat);
+    },
   };
 }
 
-async function handle(
-  req: IncomingMessage,
-  res: ServerResponse,
-  deps: {
-    page: string;
-    ctx: DashboardContext;
-    started: number;
-    clients: Set<ServerResponse>;
-    refreshAudit: () => void;
-    boundPort: () => number;
-  },
-): Promise<void> {
+interface Routes {
+  page: string;
+  assets: Map<string, string>;
+  scene: (res: ServerResponse, index: number) => Promise<void>;
+  ctx: DashboardContext;
+  started: number;
+  clients: Set<ServerResponse>;
+  refreshAudit: () => void;
+  boundPort: () => number;
+}
+
+async function handle(req: IncomingMessage, res: ServerResponse, deps: Routes): Promise<void> {
   try {
     await route(req, res, deps);
   } catch {
@@ -110,22 +148,20 @@ async function handle(
   }
 }
 
-async function route(
-  req: IncomingMessage,
-  res: ServerResponse,
-  deps: {
-    page: string;
-    ctx: DashboardContext;
-    started: number;
-    clients: Set<ServerResponse>;
-    refreshAudit: () => void;
-    boundPort: () => number;
-  },
-): Promise<void> {
+async function route(req: IncomingMessage, res: ServerResponse, deps: Routes): Promise<void> {
   const port = deps.boundPort();
   if (!requestAllowed(req.headers, port)) {
     sendText(res, 403, "forbidden");
     return;
+  }
+  res.setHeader("X-Content-Type-Options", "nosniff");
+  res.setHeader("Cross-Origin-Resource-Policy", "same-origin");
+  const match = /^\/api\/scene\/(\d{1,15})$/.exec(req.url ?? "");
+  if (match && req.method === "POST") {
+    if (req.headers.origin !== `http://127.0.0.1:${port}` || req.headers["x-aegis-scene"] !== "1") {
+      return sendText(res, 403, "forbidden");
+    }
+    return deps.scene(res, Number(match[1]));
   }
   if (req.method !== "GET") {
     sendText(res, 405, "method not allowed");
@@ -136,7 +172,24 @@ async function route(
     sendText(res, 400, "bad request");
     return;
   }
-  if (pathname === "/") {
+  const asset = deps.assets.get(pathname === "/" ? "/gallery.html" : pathname);
+  if (asset !== undefined) {
+    res.setHeader(
+      "Content-Security-Policy",
+      "default-src 'self'; style-src 'self' 'unsafe-inline'; frame-ancestors 'none'; object-src 'none'; base-uri 'none'",
+    );
+    return sendText(
+      res,
+      200,
+      asset,
+      pathname.endsWith(".js")
+        ? "text/javascript"
+        : pathname.endsWith(".css")
+          ? "text/css"
+          : "text/html; charset=utf-8",
+    );
+  }
+  if (pathname === "/inspector") {
     if (deps.page.length === 0) {
       sendText(res, 500, "inspector page is missing");
       return;
@@ -209,7 +262,12 @@ function writeSse(res: ServerResponse, name: string, data: unknown): void {
   res.write(`event: ${name}\ndata: ${JSON.stringify(data)}\n\n`);
 }
 
-function sendText(res: ServerResponse, status: number, body: string, contentType = "text/plain; charset=utf-8"): void {
+function sendText(
+  res: ServerResponse,
+  status: number,
+  body: string,
+  contentType = "text/plain; charset=utf-8",
+): void {
   res.writeHead(status, {
     "content-type": contentType,
     "cache-control": "no-store",
@@ -232,7 +290,7 @@ function sessionInfo(ctx: DashboardContext) {
 
 async function readAudit(ctx: DashboardContext) {
   const filePath = auditLogPath(ctx.workspaceRoot);
-  if (!ctx.ledger) return { path: filePath, ...await readAuditSnapshot(filePath) };
+  if (!ctx.ledger) return { path: filePath, ...(await readAuditSnapshot(filePath)) };
   try {
     const entries = await ctx.ledger.readAll();
     const verification = { valid: true, entries: entries.length, head: entries.at(-1)?.hash ?? GENESIS_HASH };
