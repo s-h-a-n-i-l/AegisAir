@@ -59,7 +59,7 @@ export async function runUserTurn(
   emit: (event: AgentEvent) => void,
   signal: AbortSignal,
 ): Promise<{ messages: LocalMessage[]; text: string }> {
-  const messages: LocalMessage[] = [{ role: "system", text: buildSystemPrompt(deps.mode) }];
+  const messages: LocalMessage[] = [{ role: "system", text: buildSystemPrompt(deps.mode, deps.readOnly) }];
   for (const previous of history) {
     if (previous.role === "system") continue;
     if (deps.mode === "strict-airgap" &&
@@ -88,6 +88,7 @@ export async function runUserTurn(
     turn.tools = turn.tools.filter(name => !writable.has(name));
   }
   const available = new Set<string>(turn.tools);
+  const reads = new Set<string>();
   let steps = 0;
   const final = (text: string): AgentStep => ({ kind: "final", text });
   async function nextStep(): Promise<AgentStep> {
@@ -104,6 +105,21 @@ export async function runUserTurn(
     const key = allowed ? canonicalJson([next.call.name, next.call.input]) : "unavailable";
     const attempts = failures.get(key) ?? 0;
     if (attempts >= 2) return final("Stopped: the same action failed twice. Try a different approach.");
+    if (allowed && reads.has(key)) {
+      // Small models sometimes keep re-reading a file after verifying a write.
+      // Give them one text-only completion, never dispatch a tool from it.
+      const finish: LocalTurn = {
+        ...turn, tools: [],
+        messages: [...messages, { role: "user", text: "This read already succeeded. Answer now from the available results. State any unfinished work." }],
+      };
+      try {
+        const answer = AgentStepSchema.parse(await deps.local.next(finish, signal));
+        if (answer.kind === "final") return answer;
+      } catch {
+        signal.throwIfAborted();
+      }
+      return final("Stopped a repeated read. Check the last tool result before continuing.");
+    }
     if (allowed) return next;
     failures.set(key, attempts + 1);
     deps.stats.firewallBlocks += 1;
@@ -167,6 +183,10 @@ export async function runUserTurn(
       return "invalid result";
     }
     messages.push({ role: "tool", result });
+    if (result.ok) {
+      if (["create_file", "edit_file", "run_shell"].includes(call.name)) reads.clear();
+      else if (call.name !== "ask_frontier_oracle") reads.add(key);
+    }
     if (!result.ok || (result.result.name === "run_shell" && result.result.output.exitCode !== 0)) {
       failures.set(key, attempts + 1);
     } else {
