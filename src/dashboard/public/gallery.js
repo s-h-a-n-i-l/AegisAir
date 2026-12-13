@@ -149,6 +149,10 @@ function composePage(section, page, blocks) {
   section.dataset.frame = page.frame;
   section.dataset.controls = page.controls;
   section.dataset.balance = page.balance;
+  if (page.flow === "columns" && rows.length <= 3) {
+    section.dataset.flow = "columns";
+    section.dataset.tracks = String(rows.length);
+  }
   // A small publication mark and edition detail can share one masthead.
   if (page.signature.length < 40) blocks.H.append(make("span", "signature", page.signature));
   for (const row of rows) {
@@ -327,7 +331,7 @@ function render(site, source) {
 
 // Keep unconsumed designs through refreshes. Access is optional in private mode.
 // Never cache prompts, clicks or any workspace information.
-const key = "dream-web:unseen-v6";
+const key = "dream-web:unseen-v7";
 let saved = [];
 try {
   saved = JSON.parse(localStorage.getItem(key) ?? "[]");

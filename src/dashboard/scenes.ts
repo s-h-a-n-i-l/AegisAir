@@ -51,6 +51,7 @@ const Geometry = z.strictObject({
 const Page = z.strictObject({
   // Each row is a set of columns. Repeated letters are resolved before layout.
   rows: z.string().regex(/^[HTAC]{1,3}( [HTAC]{1,3}){1,3}$/),
+  flow: z.enum(["rows", "columns"]).optional(),
   balance: z.enum(["equal", "wide-left", "wide-right"]),
   backdrop: z.enum(["plain", "blueprint", "spotlight", "print", "horizon"]),
   frame: z.enum(["free", "arch", "disc", "plate"]),
@@ -60,7 +61,33 @@ const Page = z.strictObject({
 const Concept = z.strictObject({
   name: text(32), object: text(38), purpose: text(78),
   paper: color, ink: color, accent: color,
-  page: Page, layout: Layout.omit({ composition: true }),
+  signature: Page.shape.signature,
+});
+// Enumerate orders and column breaks without dropping or repeating a block.
+function orders(letters: string): string[] {
+  return letters ? [...letters].flatMap(c => orders(letters.replace(c, "")).map(rest => c + rest)) : [""];
+}
+const grids = orders("HTAC").flatMap(order => {
+  const choices: string[] = [];
+  for (let mask = 1; mask <= 7; mask++) {
+    const rows = [...order].map((c, i) => (mask & (1 << i) && i < 3 ? c + " " : c)).join("");
+    choices.push(rows);
+  }
+  return choices;
+});
+function layoutOptions() {
+  // Give the model different starting points. No history or frequency caps.
+  const pool = [...grids];
+  return Array.from({ length: 12 }, () => pool.splice(randomInt(pool.length), 1)[0]!);
+}
+const Design = z.strictObject({
+  grid: z.enum(["0","1","2","3","4","5","6","7","8","9","a","b"]),
+  flow: z.enum(["rows", "columns"]),
+  balance: Page.shape.balance,
+  backdrop: Page.shape.backdrop,
+  frame: Page.shape.frame,
+  controls: Page.shape.controls,
+  align: Layout.shape.align, type: Layout.shape.type, size: Layout.shape.size,
 });
 const Part = z.strictObject({
   build: z.enum(["lathe", "fin", "coil", "flute", "lens", "fold", "cage", "gem"]),
@@ -289,21 +316,22 @@ export function expandBrief(input: unknown, place: string, index: number): Scene
   });
 }
 
-const sentence = z.string().regex(/^[^.!?\n]{5,86}[.!?]$/);
+const sentence = z.string().regex(/^[^.!?\n]{5,86}[.!?]$/)
+  .refine(s => !/\b(the invitation is|sensory question|under (?:ten|10) words|this exact object|button labels?|second person|never rename|interactive fiction)\b/i.test(s));
 const Copy = Brief.omit({ motif: true, finish: true, form: true, palette: true, title: true })
-  .extend({ invitation: sentence, resultLeft: sentence, resultRight: sentence });
+  .extend({ invitation: z.string().regex(/^(What|How|When|Where|Would|Can|Will|Which|Do|Could|Why|If|Who) [^.!?\n]{6,78}\?$/), resultLeft: sentence, resultRight: sentence });
 export function localScenes(url: string, model: string, transport: HttpTransport,
   artModel = process.env["AEGISAIR_ART_MODEL"], motionModel = process.env["AEGISAIR_MOTION_MODEL"]): SceneGenerator {
   return async (index, signal) => {
     const place = pick(places);
     const theme = "Fictional site for " + place + ". Visitors " + pick(tasks) + ". Mood: " + pick(voices) + ".";
-    async function request(name: string, schema: z.ZodType, prompt: string, limit: number) {
+    async function request(name: string, schema: z.ZodType, prompt: string, limit: number, temperature = 0.93) {
       const response = await transport({
         url: new URL("/api/chat", url).toString(), method: "POST",
         headers: { "content-type": "application/json" }, signal, timeoutMs: 60000,
         body: JSON.stringify({
           model: name, stream: false, think: false, format: z.toJSONSchema(schema),
-          options: { temperature: 0.93, num_predict: limit, seed: randomInt(2147483647) },
+          options: { temperature, num_predict: limit, seed: randomInt(2147483647) },
           messages: [{ role: "user", content: theme + " " + prompt + " Study " + index + "." }],
         }),
       });
@@ -315,27 +343,47 @@ export function localScenes(url: string, model: string, transport: HttpTransport
       const data = await request(model, Brief, copy + "Choose motif, finish, and two digits for symmetry and twist.", 256);
       return data && typeof data === "object" && "surfaces" in data ? decodeScene(data) : expandBrief(data, place, index);
     }
-    const concept = Concept.parse(await request(artModel, Concept,
-      "Invent an imaginary independent institution or shop with a memorable short name. Invent one tangible impossible object it offers. Give the object a concrete 2-3 word product name and 7 words for purpose. Use an unexpected, harmonious print palette with highly contrasting paper and ink, saturated accent. Inspiration: " +
-      pick(["deep sea machinery", "botanical illustration", "antique scientific instruments", "avant-garde fashion", "a toy workshop", "experimental ceramics", "brutalist architecture", "weather phenomena", "an alien fossil", "kinetic jewellery"]) +
-      ". Design a " + pick(["fashion broadsheet", "technical manual", "luxury storefront", "music festival", "field guide", "architectural archive", "radio station"]) +
-      ". Create columns by pairing letters. H masthead, T title, A art, C choices. Use each once. Spaces begin new rows. Preferred grid " + pick(["H TA C","HT A C","H AT C","T HA C","H AC T","HA TC","H T AC","HT CA"]) +
-      ". Consider a " + pick(Page.shape.frame.options) + " frame and " + pick(Page.shape.backdrop.options) + " backdrop. Signature is a 3-word factual detail. Keep labels short.", 295));
+    const choices = layoutOptions();
+    const genre = pick(["fashion broadsheet", "technical manual", "luxury storefront", "music festival", "field guide", "architectural archive", "radio station"]);
+    const [concept, design] = await Promise.all([
+      request(artModel, Concept,
+        "Invent an imaginary independent institution or shop with a memorable short name. Invent one tangible impossible object it offers. Give the object a concrete 2-3 word product name and 7 words for purpose. Use an unexpected, harmonious print palette with highly contrasting paper and ink, saturated accent. Inspiration: " +
+        pick(["deep sea machinery", "botanical illustration", "antique scientific instruments", "avant-garde fashion", "a toy workshop", "experimental ceramics", "brutalist architecture", "weather phenomena", "an alien fossil", "kinetic jewellery"]) +
+        ". Design a " + genre + ". Signature is a 3-word factual detail.", 155).then(v => Concept.parse(v)),
+      request(process.env["AEGISAIR_LAYOUT_MODEL"] || motionModel, Design,
+        "Art direct a " + genre + ". Pick a grid code. H masthead, T title, A artwork, C choices. Each space starts a new row or column. Give art room. " +
+        choices.map((grid, i) => i.toString(16) + "=" + grid).join("; ") +
+        ". Explore " + pick(Layout.shape.type.options) + " type, " + pick(Layout.shape.align.options) + " alignment, " + pick(Design.shape.frame.options) + " framing and " + pick(Design.shape.backdrop.options) + " background.", 130, 1.17)
+        .then(v => Design.parse(v)),
+    ]);
+    concept.object = concept.object.split(/,|\s+(?:that|which)\s+/i)[0]!.trim() || concept.object;
     const direction = concept.name + " offers " + concept.object + ". " + concept.purpose + ". ";
+    // Retry just the invalid role once, preserving the other models' work.
+    async function validated<T>(name: string, schema: z.ZodType, prompt: string, limit: number, parse: (raw: unknown) => T) {
+      for (const temperature of [0.93, 0.7]) {
+        try {
+          return parse(await request(name, schema, prompt, limit, temperature));
+        } catch (error) {
+          if (signal.aborted || !(error instanceof z.ZodError || error instanceof SyntaxError)) throw error;
+        }
+      }
+      throw new Error("Invalid creative response");
+    }
     const [writer, geometry, motion] = await Promise.all([
-      request(model, Copy, direction +
-        "Write interactive fiction. Invite visitors to try this exact object in under ten words. Never rename it. Write two DIFFERENT button labels (left and right), each a verb and noun. Describe a different surprise after each choice in second person under 10 words. No links or code.", 215)
-        .then(v => Copy.safeParse(v)).catch(() => undefined),
-      request(artModel, Build, direction +
-        "Invent a striking sculptural silhouette for this object. Each part: shape, profile (six radii bottom to top), size (xyz diameters), place (xyz center 555, Y up), tilt (xyz tens degrees), copies, axis, pigment. Main part centered single copy, two or three smaller contrasting attachments. Offset repeated parts from their axis. Consider " + pick(Part.shape.build.options) + " as the main volume, " + pick(Part.shape.build.options) + " for detail. Use negative space and asymmetric proportions.", 270)
-        .then(unpack).catch(() => undefined),
+      validated(model, Copy, direction +
+        "Write interactive fiction. Open with an intriguing question about the object's power. Write two DIFFERENT button labels (left and right), each a verb and noun. Describe a different surprise after each choice in second person under 10 words. No links or code.", 215, v => Copy.parse(v)).catch(() => undefined),
+      validated(artModel, Build, direction +
+        "Invent a striking sculptural silhouette for this object. Each part: shape, profile (six radii bottom to top), size (xyz diameters), place (xyz center 555, Y up), tilt (xyz tens degrees), copies, axis, pigment. Main part centered single copy, two or three smaller contrasting attachments. Offset repeated parts from their axis. Consider " + pick(Part.shape.build.options) + " as the main volume, " + pick(Part.shape.build.options) + " for detail. Use negative space and asymmetric proportions.", 270, unpack).catch(() => undefined),
       request(motionModel, Motion, direction + "Direct scroll entry and exit. Choose text movement and easing to suit this object.", 80)
         .then(v => Motion.parse(v)).catch(() => undefined),
     ]);
     if (signal.aborted) throw signal.reason;
-    if (!writer?.success || !geometry) throw new Error("Incomplete creative brief.");
-    const words = writer.data;
-    const { page, layout } = concept;
+    if (!writer || !geometry) throw new Error("Incomplete creative brief.");
+    const words = writer;
+    const { grid, align, type, size, ...treatment } = design;
+    const rows = choices[parseInt(grid, 16)]!;
+    const layout = { align, type, size };
+    const page = { ...treatment, rows, signature: concept.signature };
     const site = expandBrief({ ...words, title: concept.object, palette: "tide", motif: "weave", finish: geometry.finish,
       form: "50" }, place, index);
     if (site.title.length < 3) site.title = concept.name;

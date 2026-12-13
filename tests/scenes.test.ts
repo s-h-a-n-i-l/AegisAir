@@ -138,29 +138,36 @@ it("directs three parallel roles with one invented object and validates each par
   const barrier = Promise.withResolvers<void>();
   const calls: string[] = [];
   const layout = { type: "mono", align: "left", size: "bold" };
-  const page = { rows: "H AT C", balance: "equal", frame: "disc", backdrop: "plain", controls: "links", signature: "Lot 3" };
-  const concept = { layout, page, name: "Ice House", object: "Melting clock", purpose: "Catch lost hours", paper: "#eeeeee", ink: "#111111", accent: "#fe0222" };
+  const page = { flow: "columns", balance: "equal", frame: "disc", backdrop: "plain", controls: "links", signature: "Lot 3" };
+  const concept = { signature: page.signature, name: "Ice House", object: "Melting clock", purpose: "Catch lost hours", paper: "#eeeeee", ink: "#111111", accent: "#fe0222" };
   const motion = { enter: "zoom", leave: "turn", text: "lift", easing: "soft" };
+  let attempts = 0;
   const { motif, finish, form, palette, title, ...words } = brief;
   const gen = localScenes("http://127.0.0.1:11434", "writer", async call => {
     const request = JSON.parse(call.body!);
     calls.push(request.model);
     let value: unknown = concept;
-    if (calls.length > 1) {
+    if (calls.length === 2) {
+      const { signature, ...details } = page;
+      expect(request.options.temperature).toBeGreaterThan(1);
+      value = { ...details, ...layout, grid: "a" };
+    } else if (calls.length > 2) {
       expect(request.messages[0].content).toContain(concept.object);
       await barrier.promise;
-      value = request.model === "writer" ? words :
+      value = request.model === "writer" ? (++attempts === 1 ? { ...words, invitation: "Try this exact object in under ten words." } : { ...words, invitation: "What if time could melt?" }) :
         request.model === "artist" ? { parts: ["lens 155551 575 555 000 1 y ink","fin 126621 283 655 002 8 y gold"], twist: "3", finish } : motion;
     }
     return { status: 200, body: JSON.stringify({ message: { content: JSON.stringify(value) } }) };
   }, "artist", "director");
   const result = gen(67, new AbortController().signal);
-  await Promise.resolve();
-  await Promise.resolve();
-  expect(calls).toEqual(["artist","writer","artist","director"]);
+  expect(calls).toEqual(["artist","director"]);
+  await new Promise<void>(resolve => setImmediate(resolve));
+  expect(calls).toEqual(["artist","director","writer","artist","director"]);
   barrier.resolve();
   const site = await result;
+  expect(attempts).toBe(2);
   expect(site).toMatchObject({ brand: concept.name, title: concept.object, page, layout, motion, font: "mono", sculpture: { twist: 3 } });
+  expect(site.page?.rows.replaceAll(" ", "").split("").sort().join("")).toBe("ACHT");
   expect(site.sculpture?.parts?.[1]?.build).toBe("fin");
   expect(() => Scene.parse({ ...site, motion: { ...motion, enter: "script" } })).toThrow();
   const parts = site.sculpture!.parts!;
