@@ -35,7 +35,7 @@ export async function startDashboard(
 ): Promise<DashboardHandle> {
   const page = await readInspectorPage();
   const assets = new Map<string, string>();
-  for (const file of ["gallery.html", "gallery.js", "art.js", "reserve.js", "gallery.css"]) {
+  for (const file of ["gallery.html", "gallery.js", "art.js", "studio.js", "reserve.js", "gallery.css"]) {
     assets.set("/" + file, await readFile(new URL("./public/" + file, import.meta.url), "utf8"));
   }
   for (const file of ["three.module.js", "three.core.js"]) {
@@ -44,6 +44,7 @@ export async function startDashboard(
       await readFile(path.join(path.dirname(createRequire(import.meta.url).resolve("three")), file), "utf8"),
     );
   }
+  assets.set("/gsap.js", await readFile(createRequire(import.meta.url).resolve("gsap/dist/gsap.min.js"), "utf8"));
   const lifetime = new AbortController();
   let busy = false;
   async function scene(res: ServerResponse, index: number) {
@@ -359,5 +360,7 @@ function closeDashboard(
   clients.clear();
   return new Promise((resolve, reject) => {
     server.close((error) => (error ? reject(error) : resolve()));
+    // A browser can leave a speculative socket or an aborted scene POST open.
+    server.closeAllConnections();
   });
 }

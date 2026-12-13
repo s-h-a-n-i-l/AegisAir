@@ -1,5 +1,5 @@
 import { expect, it } from "vitest";
-import { decodeScene, localScenes, Scene } from "../src/dashboard/scenes.js";
+import { expandBrief, decodeScene, localScenes, Scene } from "../src/dashboard/scenes.js";
 import { startDashboard } from "../src/dashboard/server.js";
 import { emptyStats } from "../src/agent/events.js";
 import { tempDir } from "./helpers.js";
@@ -100,4 +100,70 @@ it("serves local assets and limits generation to one same-origin request at a ti
     release.resolve();
     await server.close();
   }
+});
+
+const brief = {
+  title: "Moonrise", invitation: "Choose the moon's orbit.",
+  left: "Go_home", right: "Fly away", resultLeft: "You land.", resultRight: "You escape.",
+  motif: "orbit", finish: "alloy", palette: "tide", form: "75",
+};
+
+it("expands compact designs into bounded, distinct actions and geometry", () => {
+  const site = expandBrief(brief, "a moon", 65539);
+  expect(site.sculpture).toMatchObject({ symmetry: 7, twist: 5, seed: 3 });
+  expect(site.states.A.action).toBe("Go home");
+  expect(site.states.A.next).toBe("B");
+  expect(site.states.C.next).toBe("B");
+  const { brand, title, art, intro, story, button } = site.tree;
+  expect(new Set([brand, title, art, intro, story, button]).size).toBe(6);
+  const duplicate = expandBrief({ ...brief, left: "Fly away" }, "a moon", 0);
+  expect(duplicate.states.A.action).not.toBe(duplicate.states.A.alternate);
+  for (const invalid of [{ form: "01" }, { motif: "script" }, { palette: "url(x)" }, { code: "x" }])
+    expect(() => expandBrief({ ...brief, ...invalid }, "a moon", 0)).toThrow();
+  expect(() => Scene.parse({ ...site, sculpture: undefined })).toThrow();
+});
+
+it("uses a compact, schema-constrained request for live scenes", async () => {
+  const scene = await localScenes("http://127.0.0.1:11434", "local", async call => {
+    const request = JSON.parse(call.body!);
+    expect(request.format.properties.motif).toBeDefined();
+    expect(request.format.properties.surfaces).toBeUndefined();
+    expect(request.options.num_predict).toBe(256);
+    return { status: 200, body: JSON.stringify({ message: { content: JSON.stringify(brief) } }) };
+  })(24, new AbortController().signal);
+  expect(scene.sculpture?.motif).toBe("orbit");
+});
+
+it("directs three parallel roles with one invented object and validates each part", async () => {
+  const barrier = Promise.withResolvers<void>();
+  const calls: string[] = [];
+  const layout = { type: "mono", align: "left", size: "bold" };
+  const page = { rows: "H AT C", balance: "equal", frame: "disc", backdrop: "plain", controls: "links", signature: "Lot 3" };
+  const concept = { layout, page, name: "Ice House", object: "Melting clock", purpose: "Catch lost hours", paper: "#eeeeee", ink: "#111111", accent: "#fe0222" };
+  const motion = { enter: "zoom", leave: "turn", text: "lift", easing: "soft" };
+  const { motif, finish, form, palette, title, ...words } = brief;
+  const gen = localScenes("http://127.0.0.1:11434", "writer", async call => {
+    const request = JSON.parse(call.body!);
+    calls.push(request.model);
+    let value: unknown = concept;
+    if (calls.length > 1) {
+      expect(request.messages[0].content).toContain(concept.object);
+      await barrier.promise;
+      value = request.model === "writer" ? words :
+        request.model === "artist" ? { parts: ["lens 155551 575 555 000 1 y ink","fin 126621 283 655 002 8 y gold"], twist: "3", finish } : motion;
+    }
+    return { status: 200, body: JSON.stringify({ message: { content: JSON.stringify(value) } }) };
+  }, "artist", "director");
+  const result = gen(67, new AbortController().signal);
+  await Promise.resolve();
+  await Promise.resolve();
+  expect(calls).toEqual(["artist","writer","artist","director"]);
+  barrier.resolve();
+  const site = await result;
+  expect(site).toMatchObject({ brand: concept.name, title: concept.object, page, layout, motion, font: "mono", sculpture: { twist: 3 } });
+  expect(site.sculpture?.parts?.[1]?.build).toBe("fin");
+  expect(() => Scene.parse({ ...site, motion: { ...motion, enter: "script" } })).toThrow();
+  const parts = site.sculpture!.parts!;
+  for (const bad of [{ repeat: "999" }, { size: "000" }, { build: "code" }])
+    expect(() => Scene.parse({ ...site, sculpture: { ...site.sculpture, parts: [parts[0], { ...parts[1], ...bad }] } })).toThrow();
 });

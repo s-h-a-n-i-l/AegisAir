@@ -92,6 +92,18 @@ test("scroll, interact with fictional sites and verify locally generated content
       for (let i = 3; i < pixels.length; i += 4) if (pixels[i]) count++;
       return count;
     })).toBeGreaterThan(500);
+    if (url && process.env.AEGISAIR_ART_MODEL && process.env.AEGISAIR_MOTION_MODEL) {
+      await expect(first).toHaveAttribute("data-layout", "authored");
+      await expect(first.locator(".band")).not.toHaveCount(0);
+      for (const selector of [".brand", ".heading", ".decision", ".art"]) {
+        const block = first.locator(selector);
+        await expect(block).toHaveCount(1);
+        const rect = await block.boundingBox();
+        expect(rect!.width).toBeGreaterThan(100);
+        expect(rect!.x + rect!.width).toBeLessThanOrEqual(page.viewportSize()!.width + 1);
+      }
+      await expect(page.locator('section[data-origin="reserve"]')).toHaveCount(0);
+    }
     await page.screenshot({ path: testInfo.outputPath("desktop.png") });
     await first.locator(".action").click();
     await expect(first).not.toHaveAttribute("data-state", "A");
@@ -124,6 +136,39 @@ test("scroll, interact with fictional sites and verify locally generated content
     await expect(page.locator("body")).toHaveClass("still");
     await expect(page.locator("nav a")).toHaveAttribute("href", "/inspector");
     expect(errors).toEqual([]);
+  } finally {
+    await page.close();
+    await server.close();
+    await rm(root, { recursive: true, force: true });
+  }
+});
+
+test("all six compositions fit wide and narrow screens with long copy", async ({ page }) => {
+  const root = await mkdtemp(path.join(tmpdir(), "aegis-layout-"));
+  const server = await startDashboard({
+    workspaceRoot: root, posture: "strict-airgap", profile: "laptop-lite",
+    localModel: "local", oracleModel: null, stats: emptyStats(),
+  }, { port: 0 });
+  try {
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    await page.goto("http://127.0.0.1:" + server.port);
+    const first = page.locator("section").first();
+    await first.locator("h2").evaluate(el => { el.textContent = "The extraordinary midnight observatory"; });
+    for (const width of [390, 900, 1440]) {
+      await page.setViewportSize({ width, height: 840 });
+      const failures = await first.evaluate(el => {
+        const failed = [];
+        for (const layout of ["spread", "gallery", "poster", "index", "journal", "stage"]) {
+          el.setAttribute("data-layout", layout);
+          const parts = Array.from(el.querySelectorAll(".actions,.heading,.art,.intro,.brand"), node => node.getBoundingClientRect());
+          if (parts.some((a, i) => a.width < 1 || a.left < -1 || a.right > innerWidth + 1 ||
+            parts.slice(i+1).some(b => Math.min(a.right,b.right) - Math.max(a.left,b.left) > 1 &&
+              Math.min(a.bottom,b.bottom) - Math.max(a.top,b.top) > 1))) failed.push(layout);
+        }
+        return failed;
+      });
+      expect(failures, String(width)).toEqual([]);
+    }
   } finally {
     await page.close();
     await server.close();

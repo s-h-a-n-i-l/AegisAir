@@ -22,6 +22,7 @@ motion();
 reduced.onchange = () => {
   paused = reduced.matches;
   motion();
+  syncScroll();
 };
 $("#motion").onclick = () => {
   paused = !paused;
@@ -96,13 +97,77 @@ function readable(bg, fg) {
   return a > 0.179 ? "#101010" : "#ffffff";
 }
 
+// Offsets are relative to the section center. Scroll back to reverse the same path.
+function choreography(section, model) {
+  const motion = model.motion;
+  const copy = section.querySelectorAll(".brand,.heading,.intro,.actions,.story");
+  return () => {
+    const rect = section.getBoundingClientRect();
+    const delta = (rect.top + rect.height / 2 - innerHeight / 2) / ((innerHeight + rect.height) / 2);
+    const p = paused ? 0 : Math.min(1, Math.max(0, (Math.abs(delta) - 0.18) / 0.82));
+    const ease = motion.easing === "late" ? p * p : motion.easing === "soft" ? p * p * (3 - 2 * p) : p;
+    const amount = Math.sign(delta) * ease;
+    model.travel = amount;
+    const x = motion.text === "slide" ? amount * 54 : 0;
+    const y = motion.text === "lift" ? amount * 75 : 0;
+    for (const el of copy) {
+      el.style.translate = x + "px " + y + "px";
+      el.style.opacity = motion.text === "fade" ? String(1 - ease * 0.85) : "1";
+    }
+  };
+}
+const tracked = new Map();
+const inView = new Set();
+const sections = new IntersectionObserver(entries => {
+  for (const { target, isIntersecting } of entries) {
+    if (isIntersecting && tracked.has(target)) inView.add(target);
+    else inView.delete(target);
+  }
+  syncScroll();
+});
+let syncFrame;
+function syncScroll() {
+  if (syncFrame) return;
+  syncFrame = requestAnimationFrame(() => {
+    syncFrame = 0;
+    for (const section of inView) tracked.get(section)();
+    redraw();
+  });
+}
+window.addEventListener("scroll", syncScroll, { passive: true });
+window.addEventListener("resize", syncScroll);
+
+// Every required block appears once. Keep the proposed order and repair omissions.
+function composePage(section, page, blocks) {
+  const remaining = new Set(Object.keys(blocks));
+  const rows = page.rows.split(" ").map(row => [...row].filter(k => remaining.delete(k))).filter(r => r.length);
+  if (remaining.has("H")) rows.unshift(["H"]);
+  if (remaining.has("T")) rows.splice(rows[0]?.includes("H") ? 1 : 0, 0, ["T"]);
+  if (remaining.has("A")) rows.push(["A"]);
+  if (remaining.has("C")) rows.push(["C"]);
+  section.dataset.backdrop = page.backdrop;
+  section.dataset.frame = page.frame;
+  section.dataset.controls = page.controls;
+  section.dataset.balance = page.balance;
+  // A small publication mark and edition detail can share one masthead.
+  if (page.signature.length < 40) blocks.H.append(make("span", "signature", page.signature));
+  for (const row of rows) {
+    const band = make("div", "band");
+    band.dataset.columns = String(row.length);
+    for (const key of row) band.append(blocks[key]);
+    section.append(band);
+  }
+}
+
 function render(site, source) {
   const section = make("section", site.font);
   section.dataset.origin = source;
   section.setAttribute("aria-label", site.brand);
-  const model = { surfaces: site.surfaces, angle: 0, current: site.states.A };
+  const sculpture = site.sculpture;
+  if (sculpture) section.dataset.motif = sculpture.parts || sculpture.layers ? "custom" : sculpture.motif;
+  const model = { sculpture, ink: readable(site.paper, site.ink), motion: site.motion, accent: site.accent, surfaces: site.surfaces, angle: 0, current: site.states.A };
   const canvas = make("canvas", "object");
-  canvas.setAttribute("aria-label", site.title + " · drag to rotate");
+  canvas.setAttribute("aria-label", (site.artLabel ?? site.title) + " · drag to rotate");
   canvas.tabIndex = 0;
   canvas.onpointerdown = (e) => canvas.setPointerCapture(e.pointerId);
   canvas.onpointermove = (e) => {
@@ -151,6 +216,7 @@ function render(site, source) {
     section.style.setProperty("--ink", readable(paper, color));
     section.style.setProperty("--accent", site.accent);
     section.style.setProperty("--on-accent", readable(site.accent, color));
+    story.hidden = !!site.sculpture && key === "A";
     story.textContent = message;
     button.textContent = label(action);
     alternate.textContent = key === "A" ? other : "↺ Restart";
@@ -230,15 +296,30 @@ function render(site, source) {
       }
     }
   }
-  section.append(compose(site.tree, leaf));
+  if (site.layout) {
+    section.dataset.layout = site.page ? "authored" : site.layout.composition;
+    section.dataset.align = site.layout.align;
+    section.dataset.size = site.layout.size;
+    const decision = make("div", "decision");
+    decision.append(leaf("intro"), story, actions);
+    if (site.page) composePage(section, site.page, { H: leaf("brand"), T: leaf("title"), A: leaf("art"), C: decision });
+    else section.append(leaf("brand"), leaf("title"), leaf("art"), decision);
+  } else section.append(compose(site.tree, leaf));
   enter("A");
   main.append(section);
   watch(canvas, model);
+  if (site.motion) {
+    tracked.set(section, choreography(section, model));
+    sections.observe(section);
+  }
   while (main.children.length > 50) {
     const first = main.firstElementChild;
     const { bottom, height } = first.getBoundingClientRect();
     if (bottom >= 0) break;
     release(first.querySelector("canvas"));
+    tracked.delete(first);
+    inView.delete(first);
+    sections.unobserve(first);
     first.remove();
     scrollBy(0, -height);
   }
@@ -246,7 +327,7 @@ function render(site, source) {
 
 // Keep unconsumed designs through refreshes. Access is optional in private mode.
 // Never cache prompts, clicks or any workspace information.
-const key = "dream-web:unseen-v3";
+const key = "dream-web:unseen-v6";
 let saved = [];
 try {
   saved = JSON.parse(localStorage.getItem(key) ?? "[]");
@@ -270,6 +351,29 @@ function cacheable(entry) {
     ].every((path) => typeof path === "string" && /^[1-5]{1,4}$/.test(path))
   )
     return false;
+  if (site.sculpture) {
+    const parts = site.sculpture.parts;
+    if (parts && (!Array.isArray(parts) || parts.length < 2 || parts.length > 5 ||
+      !parts.every(p => p && ["coil","flute","fin","cage","gem","lathe","lens","fold"].includes(p.build) &&
+        ["accent","gold","silver","ink","enamel"].includes(p.pigment) &&
+        ["x","y","z"].includes(p.axis) && ["1","2","3","4","5","6","8","12","16","24"].includes(p.repeat) &&
+        [p.size,p.place,p.tilt,p.profile].every(v => typeof v === "string") &&
+        /^[1-9]{3}$/.test(p.size) && /^[0-9]{3}$/.test(p.place) && /^[0-9]{3}$/.test(p.tilt) &&
+        /^[0-9]{6}$/.test(p.profile)))) return false;
+    if (site.page && (typeof site.page.rows !== "string" || !/^[HTAC]{1,3}( [HTAC]{1,3}){1,3}$/.test(site.page.rows))) return false;
+    const layers = site.sculpture.layers;
+    if (layers && (!Array.isArray(layers) || layers.length < 1 || layers.length > 3 ||
+      !layers.every(l => l && typeof l.path === "string" && /^[0-9]{3}( [0-9]{3}){3,6}$/.test(l.path) &&
+        typeof l.widths === "string" && /^[0-9]{4}$/.test(l.widths) && ["x","y","z"].includes(l.axis) &&
+        ["1","2","3","4","5","6","8","12"].includes(l.copies)))) return false;
+    const { motif, finish, symmetry, twist, seed } = site.sculpture;
+    return ["bloom", "orbit", "prism", "weave", "vortex", "shell"].includes(motif) &&
+      ["pearl", "alloy", "opal"].includes(finish) &&
+      Number.isInteger(symmetry) && symmetry >= 3 && symmetry <= 12 &&
+      Number.isInteger(twist) && twist >= 0 && twist <= 9 &&
+      Number.isInteger(seed) && seed >= 0 && seed <= 65535 &&
+      Array.isArray(site.surfaces) && site.surfaces.length === 0;
+  }
   return (
     Array.isArray(site.surfaces) &&
     site.surfaces.length <= 3 &&
@@ -288,16 +392,16 @@ function persist() {
   } catch {}
 }
 const pool = [...reserve];
-let live = 0,
+let failures = 0, offline = 0, live = 0,
   buffered = 0,
   pending = false,
   retryAt = 0;
 function counts() {
-  $("#state").textContent = live + " live · " + buffered + " cached · " + pendingSites.length + " ready";
+  $("#state").textContent = live + " live · " + buffered + " cached · " + offline + " offline · " + pendingSites.length + " ready";
 }
 function fill() {
   const distance = () => edge.getBoundingClientRect().top - innerHeight;
-  while (distance() < innerHeight * 0.55 && (pendingSites.length || pool.length)) {
+  while (distance() < innerHeight * 0.55 && (pendingSites.length || (failures >= 2 && pool.length))) {
     if (pendingSites.length) {
       const item = pendingSites.shift();
       persist();
@@ -309,9 +413,9 @@ function fill() {
         continue;
       }
     } else {
-      const item = pool.splice(random() % pool.length, 1)[0];
+      const [item] = pool.splice(random() % pool.length, 1);
       render(item, "reserve");
-      buffered++;
+      offline++;
     }
   }
   counts();
@@ -322,14 +426,17 @@ async function extend() {
   if (pending || Date.now() < retryAt || pendingSites.length >= 10) return;
   pending = true;
   edge.textContent = "Dreaming up another website…";
+  let responseStatus;
   try {
     const response = await fetch("/api/scene/" + random(), {
       method: "POST",
       headers: { "X-Aegis-Site": "2" },
       signal: AbortSignal.timeout(66000),
     });
+    responseStatus = response.status;
     if (!response.ok) throw new Error();
     const site = await response.json();
+    failures = 0;
     if (edge.getBoundingClientRect().top < innerHeight * 5 && !pendingSites.length) {
       render(site, "live");
       live++;
@@ -339,6 +446,7 @@ async function extend() {
     }
     counts();
   } catch {
+    if (responseStatus !== 429) failures++;
     retryAt = Date.now() + 3000;
     edge.textContent = "Waiting for the local model · retrying…";
   } finally {

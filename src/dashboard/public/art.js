@@ -1,3 +1,4 @@
+import { sculpt } from "/studio.js";
 import * as T from "/three.module.js";
 
 const V = T.Vector3;
@@ -148,7 +149,8 @@ function create(canvas, model) {
     root.add(group);
     parts.push({ part, group, geometry, material });
   }
-  const scale = 2.05 / Math.max(0.1, radius);
+  const piece = model.sculpture && sculpt(root, model);
+  const scale = piece ? 1.04 : 2.05 / Math.max(0.1, radius);
   return {
     draw(time) {
       const { renderer, scene, camera } = gpu;
@@ -156,14 +158,14 @@ function create(canvas, model) {
       const effect = state.effect;
       const t = effect === "freeze" ? 0 : time;
       const rect = canvas.getBoundingClientRect();
-      const scroll = paused ? 0 : (rect.top + rect.height / 2 - innerHeight / 2) / innerHeight;
+      const scroll = paused || model.motion ? 0 : (rect.top + rect.height / 2 - innerHeight / 2) / innerHeight;
       root.rotation.set(
         0.26 + scroll * 0.8,
         model.angle + scroll * 0.95 + t * (effect === "twirl" ? 1.8 : 0.09),
         -0.14,
       );
       root.scale.setScalar(
-        scale * (effect === "shrink" ? 0.68 : effect === "bloom" ? 1 + 0.09 * Math.sin(t * 3) : 1),
+        scale * (effect === "shrink" ? 0.68 : !piece && effect === "bloom" ? 1 + 0.09 * Math.sin(t * 3) : 1),
       );
       if (effect === "mirror") root.scale.x *= -1;
       if (effect === "melt") root.scale.y *= 0.8 + 0.24 * Math.cos(t * 1.8);
@@ -177,6 +179,13 @@ function create(canvas, model) {
 
         group.position.x = effect === "split" ? (i % 2 ? 1 : -1) * 0.4 : 0;
       }
+      const travel = paused ? 0 : model.travel ?? 0;
+      const move = travel > 0 ? model.motion?.enter : model.motion?.leave;
+      root.position.set(move === "drift" ? travel * 1.25 : 0,
+        move === "rise" || move === "sink" ? -travel * 1.4 : 0, 0);
+      if (move === "zoom") root.scale.multiplyScalar(1 - 0.72 * Math.abs(travel));
+      if (move === "turn") root.rotation.y += travel * 2.7;
+      piece?.draw(t, effect, paused);
       scene.add(root);
       renderer.render(scene, camera);
       ctx.clearRect(0, 0, 768, 768);
@@ -184,6 +193,7 @@ function create(canvas, model) {
       scene.remove(root);
     },
     release() {
+      piece?.release();
       for (const { geometry, material } of parts) {
         geometry.dispose();
         material.dispose();
